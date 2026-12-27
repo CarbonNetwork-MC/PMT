@@ -52,6 +52,6 @@
     </div>
 
     <p class="text-sm leading-6 text-gray-600 dark:text-gray-300">
-        {!! $log->description !!}
+        {{ \App\Helpers\SafeHtml::format($log->description) }}
     </p>
 </article>

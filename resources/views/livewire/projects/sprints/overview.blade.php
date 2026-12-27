@@ -86,7 +86,7 @@
     <x-modals.modal size="lg" wire:model="showEditModal">
         <x-slot name="title">
             <p class="text-center">
-                {!! __('sprints.modals.edit_sprint_title', ['name' => $editingSprint->name ?? '']) !!}
+                {{ \App\Helpers\SafeHtml::format(__('sprints.modals.edit_sprint_title', ['name' => $editingSprint->name ?? ''])) }}
             </p>
         </x-slot>
         <x-slot name="content">
@@ -145,7 +145,7 @@
         </x-slot>
         <x-slot name="content">
             <p class="text-center">
-                {!! __('sprints.modals.delete_sprint_message', ['name' => $deletingSprint->name ?? '']) !!}
+                {{ \App\Helpers\SafeHtml::format(__('sprints.modals.delete_sprint_message', ['name' => $deletingSprint->name ?? ''])) }}
             </p>
         </x-slot>
         <x-slot name="footer">
@@ -167,7 +167,7 @@
         </x-slot>
         <x-slot name="content">
             <p class="text-center">
-                {!! __('sprints.modals.complete_sprint_message', ['name' => $sprintToComplete->name ?? '']) !!}
+                {{ \App\Helpers\SafeHtml::format(__('sprints.modals.complete_sprint_message', ['name' => $sprintToComplete->name ?? ''])) }}
             </p>
 
             @if (!empty($incompleteTasks))

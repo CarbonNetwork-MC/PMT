@@ -52,8 +52,8 @@
                     </template>
                 </div>
 
-                <!-- Message -->
-                <div class="ms-2.5 text-sm border-s border-default ps-3.5" x-html="toast.message"></div>
+                <!-- Message, only plain <b> and <br> tags are rendered (same rule as App\Helpers\SafeHtml) -->
+                <div class="ms-2.5 text-sm border-s border-default ps-3.5" x-html="toast.message.replaceAll('<', '&amp;lt;').replace(/&amp;lt;(\/?b|br ?\/?)>/gi, '<$1>')"></div>
 
                 <!-- Close -->
                 <button @click="toast.dispose()"

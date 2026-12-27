@@ -4,7 +4,7 @@
             <i class="fi fi-sr-circle-i"></i>
             <span class="sr-only">Info</span>
             <div>
-                <span>{!! session('success') !!}</span>
+                <span>{{ \App\Helpers\SafeHtml::format(session('success')) }}</span>
             </div>
         </div>
         <div class="hover:bg-green-200 rounded-md p-2 cursor-pointer mr-2" @click="show = false">
@@ -19,7 +19,7 @@
             <i class="fi fi-sr-circle-i"></i>
             <span class="sr-only">Error</span>
             <div>
-                <span>{!! session('error') !!}</span>
+                <span>{{ \App\Helpers\SafeHtml::format(session('error')) }}</span>
             </div>
         </div>
         <div class="hover:bg-red-200 rounded-md p-2 cursor-pointer mr-2" @click="show = false">

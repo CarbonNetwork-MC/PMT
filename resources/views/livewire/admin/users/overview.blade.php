@@ -111,9 +111,9 @@
         <x-slot name="content">
             <div class="space-y-4">
                 <p class="text-center text-gray-700 dark:text-gray-300">
-                    {!! __('admin.messages.users.delete_user_confirmation', [
+                    {{ \App\Helpers\SafeHtml::format(__('admin.messages.users.delete_user_confirmation', [
                         'user' => $userToDelete?->name ?? 'Unknown User',
-                    ]) !!}
+                    ])) }}
                 </p>
 
                 {{-- Progress Indicator --}}
@@ -424,7 +424,7 @@
                 @if ($errorMessage)
                     <div class="rounded-lg bg-yellow-100 p-4">
                         <p class="text-yellow-800">
-                            {!! $errorMessage !!}
+                            {{ \App\Helpers\SafeHtml::format($errorMessage) }}
                         </p>
                     </div>
                 @endif

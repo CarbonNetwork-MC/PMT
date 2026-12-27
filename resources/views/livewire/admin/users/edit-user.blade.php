@@ -88,9 +88,9 @@
                                 @endif
                                 @if ($permission['has_permission_via_role'])
                                     <p class="text-sm text-red-500">
-                                        {!! __('admin.messages.users.permission_via_role', [
+                                        {{ \App\Helpers\SafeHtml::format(__('admin.messages.users.permission_via_role', [
                                             'roles' => implode(', ', $permission['roles']),
-                                        ]) !!}
+                                        ])) }}
                                     </p>
                                 @endif
                             </div>

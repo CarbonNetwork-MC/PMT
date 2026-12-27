@@ -171,7 +171,7 @@
         </x-slot>
         <x-slot name="content">
             <p class="text-gray-700">
-                {!! __('admin.messages.delete_role_confirmation', ['role' => $entityToDelete->name ?? '']) !!}
+                {{ \App\Helpers\SafeHtml::format(__('admin.messages.delete_role_confirmation', ['role' => $entityToDelete->name ?? ''])) }}
             </p>
         </x-slot>
         <x-slot name="footer">
@@ -191,7 +191,7 @@
         </x-slot>
         <x-slot name="content">
             <p class="text-gray-700">
-                {!! __('admin.messages.delete_permission_confirmation', ['permission' => $entityToDelete->name ?? '']) !!}
+                {{ \App\Helpers\SafeHtml::format(__('admin.messages.delete_permission_confirmation', ['permission' => $entityToDelete->name ?? ''])) }}
             </p>
         </x-slot>
         <x-slot name="footer">
