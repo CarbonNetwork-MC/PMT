@@ -164,6 +164,7 @@ test('only the owner and app admins can do it', function (string $page, Closure 
 $memberActions = [
     'reorder board' => ['board', fn ($c, $p) => $c->call('updateCardOrder', [['value' => $p->done->id, 'items' => [['value' => $p->card->id, 'order' => 1]]]])],
     'copy card' => ['board', fn ($c, $p) => $c->call('handleCardCopy', ['cardId' => $p->card->id])],
+    'copy task' => ['board', fn ($c, $p) => $c->call('handleTaskCopy', ['taskId' => $p->task->id])],
     'convert task' => ['board', fn ($c, $p) => $c->call('handleTaskConvertToCard', ['taskId' => $p->task->id])],
     'add card' => ['column', fn ($c) => $c->set('cardName', 'X')->call('addCard')],
     'assign card to me' => ['card', fn ($c) => $c->call('assignToMe')],
@@ -178,6 +179,8 @@ $memberActions = [
     'edit bucket' => ['backlog', fn ($c, $p) => $c->call('editBucket', $p->backlog->uuid)->set('bucketName', 'X')->call('updateBucket')],
     'create backlog card' => ['backlog', fn ($c) => $c->set('cardTitle', 'X')->call('createCard')],
     'copy backlog card' => ['backlog', fn ($c, $p) => $c->call('makeACopy', $p->backlogCard->id)],
+    'copy backlog task' => ['backlog', fn ($c, $p) => $c->call('handleBacklogTaskCopy', ['taskId' => $p->backlogTask->id])],
+    'assign backlog card to me' => ['backlog', fn ($c, $p) => $c->call('assignToMe', $p->backlogCard->id)],
     'convert backlog task' => ['backlog', fn ($c, $p) => $c->call('handleTaskConvertToBacklogCard', ['taskId' => $p->backlogTask->id])],
     'backlog card title' => ['backlog modal', fn ($c) => $c->set('cardTitle', 'X')->call('saveTitle')],
     'reorder backlog tasks' => ['backlog modal', fn ($c, $p) => $c->call('updateCardOrder', [['value' => 'done', 'items' => [['value' => $p->backlogTask->id, 'order' => 1]]]])],
@@ -211,6 +214,9 @@ test('records of another project cannot be used', function () {
     };
 
     $refused('board', 'handleCardCopy', ['cardId' => $b->card->id]);
+    $refused('board', 'handleTaskCopy', ['taskId' => $b->task->id]);
+    $refused('backlog', 'handleBacklogTaskCopy', ['taskId' => $b->backlogTask->id]);
+    $refused('backlog', 'assignToMe', $b->backlogCard->id);
     $refused('board', 'handleTaskConvertToCard', ['taskId' => $b->task->id]);
     $refused('board', 'updateCardOrder', [['value' => $this->a->todo->id, 'items' => [['value' => $b->card->id, 'order' => 5]]]]);
     $refused('board', 'updateCardOrder', [['value' => $b->todo->id, 'items' => [['value' => $this->a->card->id, 'order' => 5]]]]);
@@ -272,6 +278,7 @@ test('the board of a completed sprint is read only', function () {
     $this->open['completed board']()
         ->call('updateCardOrder', [['value' => $this->a->done->id, 'items' => [['value' => $this->a->oldCard->id, 'order' => 5]]]])
         ->call('handleCardCopy', ['cardId' => $this->a->oldCard->id])
+        ->call('handleTaskCopy', ['taskId' => $this->a->oldTask->id])
         ->call('handleTaskConvertToCard', ['taskId' => $this->a->oldTask->id])
         ->call('handleCardDelete', ['cardId' => $this->a->oldCard->id])->call('confirmDeleteCard');
     $users = ['users' => collect([$this->owner])];

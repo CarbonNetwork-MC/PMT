@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects\Board;
 
+use App\Helpers\ActivityLog;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Card;
@@ -11,6 +12,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskAssignee;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
@@ -282,6 +284,36 @@ class Board extends Component
             'environment' => app()->environment(),
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
+
+        $this->reloadBoard();
+    }
+
+    #[On('taskCopyInitiated')]
+    public function handleTaskCopy($taskId) {
+        if (!$this->allowInActiveSprint($this->sprint)) return;
+
+        $task = Task::whereRelation('card', 'sprint_uuid', $this->sprint->uuid)->where('id', $taskId)->firstOrFail();
+
+        DB::transaction(function () use ($task) {
+            $newTask = $task->card->tasks()->create([
+                'description' => $task->description . ' (Copy)',
+                'status' => $task->status,
+                'task_index' => $task->card->tasks()->where('status', $task->status)->max('task_index') + 1,
+                'deadline' => $task->deadline,
+                'estimated_time' => $task->estimated_time,
+                'actual_time' => $task->actual_time,
+            ]);
+
+            foreach ($task->assignees as $assignee) {
+                $newTask->assignees()->create(['user_uuid' => $assignee->user_uuid]);
+            }
+
+            ActivityLog::write($this->project, 'create', 'tasks', $newTask->attributesToArray(), 'logs.board.task_copied', [
+                'task' => $task->description,
+                'card' => $task->card->title,
+                'sprint' => $this->sprint->name,
+            ], ['sprint_uuid' => $this->sprint->uuid, 'card_id' => $task->card_id, 'task_id' => $newTask->id]);
+        });
 
         $this->reloadBoard();
     }

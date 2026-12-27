@@ -41,6 +41,7 @@ return [
         'bucket_created' => 'Bucket <b>:bucket</b> created successfully.',
         'bucket_deleted' => 'Bucket <b>:bucket</b> deleted successfully.',
         'bucket_updated' => 'Bucket <b>:bucket</b> updated successfully.',
+        'card_assigned_to_me' => 'Card <b>:card</b> was assigned to you.',
         'card_created' => 'Card <b>:card</b> created successfully.',
         'card_deleted' => 'Card <b>:card</b> deleted successfully.',
     ],

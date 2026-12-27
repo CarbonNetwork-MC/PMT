@@ -3,6 +3,7 @@
 namespace App\Livewire\Projects\Backlog;
 
 use App\Actions\MoveCard;
+use App\Helpers\ActivityLog;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
 use App\Livewire\Concerns\AuthorizesProject;
@@ -15,6 +16,7 @@ use App\Models\Log;
 use App\Models\Project;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
@@ -441,6 +443,26 @@ class Overview extends Component
         $this->reloadBacklogState();
     }
 
+    public function assignToMe($cardId) {
+        $card = $this->projectCards()->where('id', $cardId)->firstOrFail();
+        $user = Auth::user();
+
+        DB::transaction(function () use ($card, $user) {
+            $assignee = $card->assignees()->firstOrCreate(['user_uuid' => $user->uuid]);
+            if (!$assignee->wasRecentlyCreated) return;
+
+            ActivityLog::write($this->project, 'create', 'backlog_card_assignees', ['assignee_user_uuid' => $user->uuid], 'logs.backlog.card_assignee_added', [
+                'user' => $user->name,
+                'card' => $card->id,
+                'backlog' => $card->backlog->name,
+            ], ['backlog_uuid' => $card->backlog_uuid, 'backlog_card_id' => $card->id]);
+        });
+
+        // The list does not show who is assigned
+        Toaster::success(__('backlog.toasts.card_assigned_to_me', ['card' => $card->title]));
+        $this->reloadBacklog();
+    }
+
     public function makeACopy($cardId) {
         $this->handleBacklogCardCopy($cardId);
     }
@@ -514,6 +536,31 @@ class Overview extends Component
             'environment' => app()->environment(),
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
+
+        $this->reloadBacklog();
+    }
+
+    #[On('backlogTaskCopyInitiated')]
+    public function handleBacklogTaskCopy($taskId) {
+        $task = $this->projectTasks()->where('id', $taskId)->firstOrFail();
+
+        DB::transaction(function () use ($task) {
+            $newTask = $task->card->tasks()->create([
+                'description' => $task->description . ' (Copy)',
+                'status' => $task->status,
+                'task_index' => $task->card->tasks()->max('task_index') + 1,
+            ]);
+
+            foreach ($task->assignees as $assignee) {
+                $newTask->assignees()->create(['user_uuid' => $assignee->user_uuid]);
+            }
+
+            ActivityLog::write($this->project, 'create', 'backlog_tasks', $newTask->attributesToArray(), 'logs.backlog.task_copied', [
+                'task' => $task->description,
+                'card' => $task->card->title,
+                'backlog' => $task->card->backlog->name,
+            ], ['backlog_uuid' => $task->card->backlog_uuid, 'backlog_card_id' => $task->backlog_card_id, 'backlog_task_id' => $newTask->id]);
+        });
 
         $this->reloadBacklog();
     }

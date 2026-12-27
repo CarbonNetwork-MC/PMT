@@ -193,7 +193,7 @@
                                         <x-dropdown.dropdown-button
                                             icon="rr-assign"
                                             :label="__('board.buttons.assign_to_me')"
-                                            wireClick="assignToMe"
+                                            wireClick="assignToMe('{{ $card->id }}')"
                                             alpineClick="open = false"
                                         />
 
