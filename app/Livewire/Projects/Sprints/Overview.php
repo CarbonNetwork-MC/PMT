@@ -71,7 +71,7 @@ class Overview extends Component
             if ($value === 'sprint') {
                 $this->entities = $this->project->sprints()->where('is_archived', false)->where('status', '!=', 'completed')->where('uuid', '!=', $this->sprintToComplete?->uuid)->get();
             } else {
-                $this->entities = $this->project->backlogs()->where('is_archived', false)->get();
+                $this->entities = $this->project->backlogs()->get();
             }
 
             $this->entityUuid = $this->entities->first()?->uuid;

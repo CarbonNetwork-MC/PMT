@@ -204,12 +204,13 @@ class Card extends Component
         $card = CardModel::where('id', $this->cardId)->first();
 
         if ($this->sprintOrBacklog === 'sprint') {
-            $index = $this->position === 'top' ? 0 : CardModel::where('column_id', $this->column)->max('card_index') + 1;
-            if ($index != 0) {
-                CardModel::where('column_id', $this->column)
-                    ->where('card_index', '>=', $index)
-                    ->increment('card_index');
-            }
+            // Columns are shared by all sprints, so only look at the cards of the target sprint
+            $otherCards = CardModel::where('sprint_uuid', $this->selectedEntityUuid)
+                ->where('column_id', $this->column)
+                ->where('id', '!=', $this->cardId);
+
+            $index = $this->position === 'top' ? 0 : $otherCards->max('card_index') + 1;
+            if ($index === 0) $otherCards->increment('card_index');
 
             $updated = $card->update([
                 'sprint_uuid' => $this->selectedEntityUuid,

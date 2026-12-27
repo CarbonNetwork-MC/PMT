@@ -478,12 +478,13 @@ class Modal extends Component
 
     public function moveCard() {
         if ($this->sprintOrBacklog === 'sprint') {
-            $index = $this->position  === 'top' ? 0 : Card::where('column_id', $this->column)->max('card_index') + 1;
-            if ($index != 0) {
-                Card::where('column_id', $this->column)
-                    ->where('card_index', '>=', $index)
-                    ->increment('card_index');
-            }
+            // Columns are shared by all sprints, so only look at the cards of the target sprint
+            $otherCards = Card::where('sprint_uuid', $this->selectedEntityUuid)
+                ->where('column_id', $this->column)
+                ->where('id', '!=', $this->card->id);
+
+            $index = $this->position === 'top' ? 0 : $otherCards->max('card_index') + 1;
+            if ($index === 0) $otherCards->increment('card_index');
 
             $updated = $this->card->update([
                 'sprint_uuid' => $this->selectedEntityUuid,
@@ -520,11 +521,9 @@ class Modal extends Component
             ]);
         } else {
             $index = $this->position === 'top' ? 0 : BacklogCard::where('backlog_uuid', $this->selectedEntityUuid)->max('card_index') + 1;
-            if ($index != 0) {
-                BacklogCard::where('backlog_uuid', $this->selectedEntityUuid)
-                    ->where('card_index', '>=', $index)
-                    ->increment('card_index');
-            }
+            BacklogCard::where('backlog_uuid', $this->selectedEntityUuid)
+                ->where('card_index', '>=', $index)
+                ->increment('card_index');
 
             DB::beginTransaction();
 
