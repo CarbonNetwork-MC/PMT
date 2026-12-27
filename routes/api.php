@@ -45,4 +45,18 @@ Route::prefix('/v1')->middleware(['auth:sanctum', 'project-token', 'abilities:pr
         Route::patch('/backlog-cards/{id}', [BacklogController::class, 'updateBacklogCard'])->whereNumber('id');
         Route::post('/backlog-cards/{id}/move', [BacklogController::class, 'moveBacklogCard'])->whereNumber('id');
     });
+
+    // ? Manage sprints
+    Route::middleware('abilities:sprints:manage')->group(function() {
+        Route::post('/sprints', [SprintController::class, 'createSprint']);
+        Route::patch('/sprints/{uuid}', [SprintController::class, 'updateSprint'])->whereUuid('uuid');
+        Route::post('/sprints/{uuid}/start', [SprintController::class, 'startSprint'])->whereUuid('uuid');
+        Route::post('/sprints/{uuid}/complete', [SprintController::class, 'completeSprint'])->whereUuid('uuid');
+        Route::post('/sprints/{uuid}/archive', [SprintController::class, 'archiveSprint'])->whereUuid('uuid');
+    });
+
+    // ? Approve and delete, separate abilities so an agent does not approve or delete by default
+    Route::patch('/cards/{id}/approval', [CardController::class, 'updateApproval'])->whereNumber('id')->middleware('abilities:cards:approve');
+    Route::delete('/cards/{id}', [CardController::class, 'deleteCard'])->whereNumber('id')->middleware('abilities:cards:delete');
+    Route::delete('/tasks/{id}', [TaskController::class, 'deleteTask'])->whereNumber('id')->middleware('abilities:cards:delete');
 });

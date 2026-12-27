@@ -2,11 +2,12 @@
 
 namespace App\Livewire\Projects\Sprints;
 
+use App\Actions\CompleteSprint;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
-use App\Models\BacklogCard;
 use App\Models\Log;
 use App\Models\Project;
+use App\Models\Sprint;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
@@ -192,91 +193,32 @@ class Overview extends Component
     public function completeSprint($uuid) {
         $sprint = $this->sprints->where('uuid', $uuid)->firstOrFail();
 
-        // Get cards which are not in 'done' column
-        $incompleteTasks = $sprint->cards()
-            ->whereHas('column', function($query) {
-                $query->where('column_type', '!=', 'done');
-            })
-            ->get();
+        $incompleteTasks = CompleteSprint::incompleteCards($sprint)->get();
 
-        if ($incompleteTasks->isNotEmpty()) {
-            $this->incompleteTasks = $incompleteTasks;
-        }
-            
+        // Always overwrite, a cancelled attempt for another sprint can have left its cards here
+        $this->incompleteTasks = $incompleteTasks->isNotEmpty() ? $incompleteTasks : null;
         $this->sprintToComplete = $sprint;
         $this->showCompleteSprintModal = true;
     }
 
-    public function confirmCompleteSprint() {
+    public function confirmCompleteSprint(CompleteSprint $completeSprint) {
         $sprint = $this->sprintToComplete;
 
-        if ($this->incompleteTasks) {
-            if ($this->completeSprintAction === 'backlog') {
-                // Move cards to backlog
-                $this->incompleteTasks->each(function ($card) {
-                    $index = BacklogCard::where('backlog_uuid', $this->entityUuid)->max('card_index') + 1;
+        $target = $this->completeSprintAction === 'sprint'
+            ? $this->project->sprints()->where('is_archived', false)->where('uuid', '!=', $sprint->uuid)->find($this->entityUuid)
+            : $this->project->backlogs()->find($this->entityUuid);
 
-                    // 1. Create a new BacklogCard with the same data as the sprint card
-                    $backlogCard = BacklogCard::create([
-                        'backlog_uuid' => $this->entityUuid,
-                        'title' => $card->title,
-                        'description' => $card->description,
-                        'approval_status' => $card->approval_status,
-                        'card_index' => $index,
-                    ]);
-
-                    // 2. Create BacklogCardAssignees for the new BacklogCard
-                    $card->assignees->each(function ($assignee) use ($backlogCard) {
-                        $backlogCard->assignees()->create([
-                            'user_uuid' => $assignee->user_uuid,
-                        ]);
-                    });
-
-                    // 3. Create BacklogTasks for the new BacklogCard
-                    $card->tasks->each(function ($task) use ($backlogCard) {
-                        $newTask = $backlogCard->tasks()->create([
-                            'description' => $task->description,
-                            'status' => $task->status,
-                            'task_index' => $task->task_index,
-                        ]);
-
-                        // 4. Create BacklogTaskAssignees for the new BacklogTask
-                        $task->assignees->each(function ($assignee) use ($newTask) {
-                            $newTask->assignees()->create([
-                                'user_uuid' => $assignee->user_uuid,
-                            ]);
-                        });
-                    });
-
-                    // 5. Delete the original sprint card
-                    $card->delete();
-                });
-            }
-
-            if ($this->completeSprintAction === 'sprint') {
-                $targetSprint = $this->project->sprints()->where('uuid', $this->entityUuid)->firstOrFail();
-
-                if ($targetSprint->status === 'completed') {
-                    Toaster::error(__('sprints.toast.sprint-completed-error', ['name' => $targetSprint->name]));
-                    return;
-                }
-
-                $this->incompleteTasks->each(function ($card) use ($targetSprint) {
-                    $index = $targetSprint->cards()->where('column_id', $card->column_id)->max('card_index') + 1 ?? 0;
-
-                    $card->update([
-                        'sprint_uuid' => $targetSprint->uuid,
-                        'card_index' => $index,
-                    ]);
-                });
-            }
+        if ($target instanceof Sprint && $target->status === 'completed') {
+            Toaster::error(__('sprints.toast.sprint-completed-error', ['name' => $target->name]));
+            return;
         }
 
-        $this->finishSprintCompletion($sprint);
-    }
+        if (!$target && CompleteSprint::incompleteCards($sprint)->exists()) {
+            Toaster::error(__('sprints.toast.no_target_for_incomplete_cards'));
+            return;
+        }
 
-    public function finishSprintCompletion($sprint) {
-        $sprint->update(['status' => 'completed']);
+        $completeSprint->handle($sprint, $target);
 
         $this->sprints = $this->project->sprints()
             ->where('is_archived', false)
@@ -284,26 +226,6 @@ class Overview extends Component
             ->get();
 
         $this->updateCounts();
-
-        Log::create([
-            'user_uuid' => auth()->user()->uuid,
-            'project_uuid' => $this->project->uuid,
-            'sprint_uuid' => $sprint->uuid,
-            'action' => 'update',
-            'table' => 'sprints',
-            'data' => json_encode([
-                'name' => $sprint->name,
-                'start_date' => $sprint->start_date,
-                'end_date' => $sprint->end_date,
-                'status' => $sprint->status,
-            ]),
-            'description' => __('logs.sprints.status_changed', [
-                'sprint' => $sprint->name, 
-                'status' => $sprint->status
-            ]),
-            'environment' => app()->environment(),
-            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
-        ]);
 
         $this->showCompleteSprintModal = false;
 

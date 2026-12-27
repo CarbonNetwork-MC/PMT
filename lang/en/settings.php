@@ -70,6 +70,9 @@ return [
         'project:read' => 'Read project',
         'cards:write' => 'Edit cards and tasks',
         'backlog:write' => 'Edit backlogs',
+        'sprints:manage' => 'Manage sprints',
+        'cards:approve' => 'Approve and reject cards',
+        'cards:delete' => 'Delete cards and tasks',
     ],
 
     'buttons' => [

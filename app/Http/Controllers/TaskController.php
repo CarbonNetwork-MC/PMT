@@ -78,6 +78,27 @@ class TaskController extends Controller
         return new TaskResource($task->fresh('assignees.user'));
     }
 
+    public function deleteTask(Request $request, int $id) {
+        $project = $request->user();
+        $task = $this->writableTask($project, $id);
+
+        DB::transaction(function () use ($project, $task) {
+            ActivityLog::write($project, 'delete', 'tasks', $task->attributesToArray(), 'logs.board.task_deleted', [
+                'task' => $task->description,
+                'card' => $task->card->title,
+                'sprint' => $task->card->sprint->name,
+            ], [
+                'sprint_uuid' => $task->card->sprint_uuid,
+                'card_id' => $task->card_id,
+                'task_id' => $task->id,
+            ]);
+
+            $task->delete();
+        });
+
+        return response()->noContent();
+    }
+
     private function writableTask(Project $project, int $id): Task {
         $task = Task::query()
             ->whereRelation('card.sprint', 'project_uuid', $project->uuid)

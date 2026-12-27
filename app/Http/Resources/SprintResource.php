@@ -12,8 +12,9 @@ class SprintResource extends JsonResource
             'uuid' => $this->uuid,
             'name' => $this->name,
             'status' => $this->status,
-            'start_date' => $this->start_date,
-            'end_date' => $this->end_date,
+            // Plain dates, a time in UTC could show the day before
+            'start_date' => $this->start_date->format('Y-m-d'),
+            'end_date' => $this->end_date->format('Y-m-d'),
             'is_archived' => $this->is_archived,
             'cards_count' => $this->whenCounted('cards'),
             'created_at' => $this->created_at,

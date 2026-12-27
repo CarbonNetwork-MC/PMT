@@ -110,3 +110,40 @@ test('the backlog page moves cards to a sprint and to another backlog', function
     expect(Log::pluck('user_uuid')->unique()->all())->toBe([$this->owner->uuid]);
     expect(Log::whereNotNull('token_id')->exists())->toBeFalse();
 });
+
+test('completing a sprint on the page moves its incomplete cards', function () {
+    Livewire::test(Overview::class, ['uuid' => $this->project->uuid])
+        ->call('completeSprint', $this->sprint->uuid)
+        ->call('confirmCompleteSprint')
+        ->assertSet('showCompleteSprintModal', false);
+
+    expect($this->sprint->fresh()->status)->toBe('completed');
+    expect($this->sprint->cards()->count())->toBe(0);
+    expect($this->backlog->cards()->count())->toBe(5);
+});
+
+test('a cancelled attempt does not move the cards of the wrong sprint', function () {
+    $this->unrelated->delete();
+
+    Livewire::test(Overview::class, ['uuid' => $this->project->uuid])
+        ->call('completeSprint', $this->sprint->uuid)
+        ->set('showCompleteSprintModal', false)
+        ->call('completeSprint', $this->otherSprint->uuid)
+        ->assertSet('incompleteTasks', null)
+        ->call('confirmCompleteSprint');
+
+    expect($this->otherSprint->fresh()->status)->toBe('completed');
+    expect($this->sprint->fresh()->status)->toBe('active');
+    expect($this->sprint->cards()->count())->toBe(3);
+});
+
+test('a sprint with incomplete cards stays active when there is no backlog', function () {
+    $this->backlog->delete();
+
+    Livewire::test(Overview::class, ['uuid' => $this->project->uuid])
+        ->call('completeSprint', $this->sprint->uuid)
+        ->call('confirmCompleteSprint');
+
+    expect($this->sprint->fresh()->status)->toBe('active');
+    expect($this->sprint->cards()->count())->toBe(3);
+});

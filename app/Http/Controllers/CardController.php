@@ -180,6 +180,46 @@ class CardController extends Controller
         return $this->cardResource($project, $card->id);
     }
 
+    public function updateApproval(Request $request, int $id) {
+        $project = $request->user();
+        $card = $this->writableCard($project, $id);
+        $data = $this->validateBody($request, [
+            'approval_status' => ['required', Rule::in(Card::APPROVAL_STATUSES)],
+        ]);
+
+        DB::transaction(function () use ($project, $card, $data) {
+            $oldStatus = $card->approval_status;
+            $card->update($data);
+            if (!$card->wasChanged('approval_status')) return;
+
+            ActivityLog::write($project, 'update', 'cards', $data, 'logs.board.card_approval_status_updated', [
+                'card' => $card->title,
+                'originalStatus' => $oldStatus,
+                'status' => $card->approval_status,
+                'sprint' => $card->sprint->name,
+            ], $this->references($card));
+        });
+
+        return $this->cardResource($project, $card->id);
+    }
+
+    public function deleteCard(Request $request, int $id) {
+        $project = $request->user();
+        $card = $this->writableCard($project, $id);
+
+        DB::transaction(function () use ($project, $card) {
+            // Deleting cannot be undone, so keep the content of the card in the log
+            ActivityLog::write($project, 'delete', 'cards', $card->load('tasks')->withoutRelation('sprint')->toArray(), 'logs.board.card_deleted', [
+                'card' => $card->title,
+                'sprint' => $card->sprint->name,
+            ], $this->references($card));
+
+            $card->delete();
+        });
+
+        return response()->noContent();
+    }
+
     private function createTasks(Project $project, Card $card, array $tasks): void {
         foreach ($tasks as $data) {
             $data = $this->normalizeDeadline($data) + ['status' => 'todo'];

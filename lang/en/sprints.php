@@ -55,6 +55,7 @@ return [
         'complete_sprint' => 'Sprint <b>:name</b> completed',
         'start_sprint' => 'Sprint <b>:name</b> started',
 
+        'no_target_for_incomplete_cards' => 'Choose a backlog or sprint for the incomplete cards first.',
         'sprint-created' => 'Sprint created successfully!',
         'sprint-completed-error' => 'Cannot move tasks to sprint <b>:name</b> because it is already completed.',
         'sprint-deleted' => 'Sprint deleted successfully!',
