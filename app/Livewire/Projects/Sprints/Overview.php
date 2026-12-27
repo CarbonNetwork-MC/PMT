@@ -5,6 +5,7 @@ namespace App\Livewire\Projects\Sprints;
 use App\Actions\CompleteSprint;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\Project;
 use App\Models\Sprint;
@@ -14,6 +15,8 @@ use Masmerise\Toaster\Toaster;
 
 class Overview extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $sprints;
 
@@ -87,6 +90,8 @@ class Overview extends Component
     }
 
     public function editSprint($uuid) {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $this->editingSprint = $this->sprints->where('uuid', $uuid)->firstOrFail();
         $this->name = $this->editingSprint->name;
         $this->start_date = $this->editingSprint->start_date?->format('Y-m-d');
@@ -96,6 +101,11 @@ class Overview extends Component
     }
 
     public function updateSprint() {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
+        // Completing a sprint also moves its cards, so that only goes through completeSprint
+        if ($this->status !== $this->editingSprint->status && !$this->allowIf(in_array($this->status, ['planned', 'active'], true))) return;
+
         $this->editingSprint->update([
             'name' => $this->name,
             'start_date' => $this->start_date,
@@ -128,11 +138,15 @@ class Overview extends Component
     }
 
     public function deleteSprint($uuid) {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $this->deletingSprint = $this->sprints->where('uuid', $uuid)->firstOrFail();
         $this->showDeleteModal = true;
     }
 
     public function destroySprint() {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $sprintName = $this->deletingSprint->name;
 
         $this->deletingSprint->delete();
@@ -164,7 +178,10 @@ class Overview extends Component
     }
 
     public function startSprint($uuid) {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $sprint = $this->sprints->where('uuid', $uuid)->firstOrFail();
+        if (!$this->allowIf($sprint->status === 'planned')) return;
         $sprint->update(['status' => 'active']);
 
         $this->sprints = $this->project->sprints()->where('is_archived', false)->orderBy('created_at')->get();
@@ -191,7 +208,10 @@ class Overview extends Component
     }
 
     public function completeSprint($uuid) {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $sprint = $this->sprints->where('uuid', $uuid)->firstOrFail();
+        if (!$this->allowIf($sprint->status === 'active')) return;
 
         $incompleteTasks = CompleteSprint::incompleteCards($sprint)->get();
 
@@ -202,7 +222,10 @@ class Overview extends Component
     }
 
     public function confirmCompleteSprint(CompleteSprint $completeSprint) {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $sprint = $this->sprintToComplete;
+        if (!$this->allowIf($sprint?->status === 'active')) return;
 
         $target = $this->completeSprintAction === 'sprint'
             ? $this->project->sprints()->where('is_archived', false)->where('uuid', '!=', $sprint->uuid)->find($this->entityUuid)
@@ -235,7 +258,10 @@ class Overview extends Component
     }
 
     public function archiveSprint($uuid) {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $sprint = $this->sprints->where('uuid', $uuid)->firstOrFail();
+        if (!$this->allowIf($sprint->status === 'completed')) return;
         $sprint->update([
             'is_archived' => true,
             'archived_at' => now(),

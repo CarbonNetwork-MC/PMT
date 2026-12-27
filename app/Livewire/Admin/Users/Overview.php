@@ -228,7 +228,7 @@ class Overview extends Component
             'owner_uuid' => $newOwnerUuid,
         ]);
 
-        $projectMember = ProjectMember::where('user_uuid', $newOwnerUuid)->first();
+        $projectMember = $project->members()->where('user_uuid', $newOwnerUuid)->first();
         if ($projectMember) $projectMember->delete();
 
         Log::create([

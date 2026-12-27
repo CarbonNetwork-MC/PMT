@@ -3,6 +3,7 @@
 namespace App\Livewire\Projects\Sprints;
 
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\Project;
 use App\Models\Sprint;
@@ -11,6 +12,8 @@ use Livewire\Component;
 
 class NewSprint extends Component
 {
+    use AuthorizesProject;
+
     public $project;
 
     public $name;
@@ -22,6 +25,8 @@ class NewSprint extends Component
     }
 
     public function createSprint() {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $data = $this->validate([
             'name' => 'required|string|max:255',
             'start_date' => 'required|date',

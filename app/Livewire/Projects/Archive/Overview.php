@@ -4,6 +4,7 @@ namespace App\Livewire\Projects\Archive;
 
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +13,8 @@ use Masmerise\Toaster\Toaster;
 
 class Overview extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $sprints;
 
@@ -28,11 +31,15 @@ class Overview extends Component
     }
 
     public function deleteSprint($uuid) {
+        if (!$this->allowManager()) return;
+
         $this->sprintToDelete = $this->project->sprints()->where('uuid', $uuid)->firstOrFail();
         $this->showDeleteModal = true;
     }
 
     public function destroySprint() {
+        if (!$this->allowManager()) return;
+
         $sprintName = $this->sprintToDelete->name;
 
         $this->sprintToDelete->delete();
@@ -56,6 +63,8 @@ class Overview extends Component
     }
 
     public function unarchiveSprint($uuid) {
+        if (!$this->allowManager()) return;
+
         $sprint = $this->project->sprints()->where('uuid', $uuid)->firstOrFail();
         $sprint->update([
             'is_archived' => false,

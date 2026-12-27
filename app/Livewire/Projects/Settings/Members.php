@@ -3,17 +3,20 @@
 namespace App\Livewire\Projects\Settings;
 
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\ProjectRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
-use Masmerise\Toaster\Toaster;
 
 class Members extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $members;
     public $allMembers;
@@ -103,27 +106,22 @@ class Members extends Component
     }
 
     public function changeRole($uuid) {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowOwnerOrAppAdmin()) return;
 
         $this->showChangeRoleModal = true;
         $this->userToModify = $this->members->where('uuid', $uuid)->first();
-        $this->newRole = ProjectRole::where('name', $this->userToModify['role'])->first();
+        $this->newRole = ProjectRole::where('name', $this->userToModify['role'])->value('id');
     }
 
     public function confirmChangeRole() {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowOwnerOrAppAdmin()) return;
 
         $member = ProjectMember::where('project_uuid', $this->project->uuid)
             ->where('user_uuid', $this->userToModify['uuid'])
-            ->first();
+            ->firstOrFail();
 
-        $member->project_role_id = $this->newRole->id;
+        $role = ProjectRole::findOrFail($this->newRole);
+        $member->project_role_id = $role->id;
         $member->save();
 
         Log::create([
@@ -135,7 +133,7 @@ class Members extends Component
                 'user_uuid' => $member->user_uuid,
                 'project_role_id' => $member->project_role_id,
             ]),
-            'description' => __('logs.project_members.role_changed', ['user' => $this->userToModify['user'], 'role' => $this->newRole->name]),
+            'description' => __('logs.project_members.role_changed', ['user' => $this->userToModify['user'], 'role' => $role->name]),
             'environment' => config('app.env'),
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
@@ -144,15 +142,17 @@ class Members extends Component
 
         return redirect()->route('projects.settings.members.render', ['uuid' => $this->project->uuid])->success(__('settings.toast.role_changed', [
             'name' => $this->userToModify['user'], 
-            'role' => $this->newRole->name
+            'role' => $role->name
         ]));
     }
 
     public function addMember() {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowManagerOrAppAdmin()) return;
+
+        $this->validate([
+            'newMemberUuid' => ['required', Rule::exists('users', 'uuid'), Rule::notIn($this->project->members()->pluck('user_uuid')->push($this->project->owner_uuid))],
+            'newMemberRole' => ['required', Rule::exists('project_roles', 'id')],
+        ]);
 
         $member = ProjectMember::create([
             'project_uuid' => $this->project->uuid,
@@ -178,24 +178,18 @@ class Members extends Component
     }
 
     public function removeMember($uuid) {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowOwnerOrAppAdmin()) return;
 
         $this->showRemoveMemberModal = true;
         $this->userToModify = $this->members->where('uuid', $uuid)->first();
     }
 
     public function confirmRemoveMember() {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowOwnerOrAppAdmin()) return;
 
         $member = ProjectMember::where('project_uuid', $this->project->uuid)
             ->where('user_uuid', $this->userToModify['uuid'])
-            ->first();
+            ->firstOrFail();
 
         $member->delete();
 

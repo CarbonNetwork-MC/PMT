@@ -3,14 +3,16 @@
 namespace App\Livewire\Projects\Settings;
 
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
-use Masmerise\Toaster\Toaster;
 
 class General extends Component
 {
+    use AuthorizesProject;
+
     public $project;
 
     public $name;
@@ -37,10 +39,7 @@ class General extends Component
     }
 
     public function save() {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowManagerOrAppAdmin()) return;
 
         $this->validate([
             'name' => 'required|string|max:255',

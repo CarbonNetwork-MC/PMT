@@ -3,7 +3,7 @@
 namespace App\Livewire\Projects\Settings;
 
 use App\Helpers\CheckIfUserIsAdmin;
-use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\PersonalAccessToken;
 use App\Models\Project;
@@ -15,6 +15,8 @@ use Masmerise\Toaster\Toaster;
 
 class API extends Component
 {
+    use AuthorizesProject;
+
     public $project;
 
     public $tokenName = '';
@@ -35,20 +37,8 @@ class API extends Component
         $this->isAppAdmin = auth()->user()->can('manage-projects');
     }
 
-    // Checked on every action, because route middleware does not run on Livewire updates
-    private function canManageTokens(): bool {
-        $user = Auth::user();
-
-        if (CheckProjectPermissions::isProjectAdminOrOwner($user, $this->project) || $user->can('manage-projects')) {
-            return true;
-        }
-
-        Toaster::error(__('general.toasts.unauthorized'));
-        return false;
-    }
-
     public function generateApiToken() {
-        if (!$this->canManageTokens()) return;
+        if (!$this->allowManagerOrAppAdmin()) return;
 
         $this->validate([
             'tokenName' => 'required|string|max:255',
@@ -72,14 +62,14 @@ class API extends Component
     }
 
     public function revokeToken($tokenId) {
-        if (!$this->canManageTokens()) return;
+        if (!$this->allowManagerOrAppAdmin()) return;
 
         $this->revokeTokenId = $tokenId;
         $this->showRevokeTokenModal = true;
     }
 
     public function confirmRevokeToken() {
-        if (!$this->canManageTokens()) return;
+        if (!$this->allowManagerOrAppAdmin()) return;
 
         $token = $this->project->tokens()->findOrFail($this->revokeTokenId);
 

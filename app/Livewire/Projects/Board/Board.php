@@ -3,11 +3,11 @@
 namespace App\Livewire\Projects\Board;
 
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Card;
 use App\Models\CardAssignee;
 use App\Models\Log;
 use App\Models\Project;
-use App\Models\Sprint;
 use App\Models\Task;
 use App\Models\TaskAssignee;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +17,8 @@ use Masmerise\Toaster\Toaster;
 
 class Board extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $sprint;
 
@@ -37,7 +39,7 @@ class Board extends Component
 
     public function mount($uuid, $sprintUuid) {
         $this->project = Project::where('uuid', $uuid)->firstOrFail();
-        $this->sprint = Sprint::where('uuid', $sprintUuid)->firstOrFail();
+        $this->sprint = $this->project->sprints()->where('uuid', $sprintUuid)->firstOrFail();
 
         $this->columns = $this->project->columns()
             ->with('cards.assignees.user')
@@ -69,8 +71,14 @@ class Board extends Component
     }
 
     public function updateCardOrder($groups) {
+        if (!$this->allowInActiveSprint($this->sprint)) return;
+
+        // Only columns of this project, and below only cards of this sprint
+        $ownColumns = $this->columns->pluck('id');
+        if (!$this->allowIf(collect($groups)->every(fn ($group) => $ownColumns->contains((int) $group['value'])))) return;
+
         $oldOrder = $this->columns->mapWithKeys(function ($column) {
-            return [$column->id => $column->cards->pluck('id')->toArray()];
+            return [$column->id => $column->cards->where('sprint_uuid', $this->sprint->uuid)->pluck('id')->toArray()];
         })->toArray();
         $newOrder = collect($groups)
             ->mapWithKeys(function ($group) {
@@ -122,7 +130,7 @@ class Board extends Component
             $columnId = $group['value'];
 
             foreach ($group['items'] as $item) {
-                Card::where('id', $item['value'])->update([
+                $this->sprint->cards()->where('id', $item['value'])->update([
                     'column_id' => $columnId,
                     'card_index' => $item['order'],
                 ]);
@@ -153,7 +161,7 @@ class Board extends Component
 
     #[On('cardSelected')]
     public function handleCardSelected($cardId) {
-        $this->selectedCard = Card::where('id', $cardId['cardId'])->first();
+        $this->selectedCard = $this->sprint->cards()->where('id', $cardId['cardId'])->first();
     }
 
     #[On('closeCardModal')]
@@ -163,19 +171,20 @@ class Board extends Component
 
     #[On('cardDeleteInitiated')]
     public function handleCardDelete($cardId) {
-        $this->cardToModify = Card::where('id', $cardId)->first();
+        if (!($this->allowManager() && $this->allowInActiveSprint($this->sprint))) return;
+
+        $this->cardToModify = $this->sprint->cards()->where('id', $cardId)->first();
         $this->showDeleteCardModal = true;
     }
 
     public function confirmDeleteCard() {
+        if (!($this->allowManager() && $this->allowInActiveSprint($this->sprint))) return;
+
         if (!$this->cardToModify) {
             Toaster::error(__('board.toast.card_not_found'));
             $this->showDeleteCardModal = false;
             return;
         }
-
-        $this->cardToModify->delete();
-        $this->reset(['cardToModify', 'showDeleteCardModal']);
 
         Log::create([
             'user_uuid' => auth()->user()->uuid,
@@ -192,6 +201,9 @@ class Board extends Component
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
 
+        $this->cardToModify->delete();
+        $this->reset(['cardToModify', 'showDeleteCardModal']);
+
         $this->reloadBoard();
     }
 
@@ -202,7 +214,9 @@ class Board extends Component
 
     #[On('cardCopyInitiated')]
     public function handleCardCopy($cardId) {
-        $card = Card::where('id', $cardId)->firstOrFail();
+        if (!$this->allowInActiveSprint($this->sprint)) return;
+
+        $card = $this->sprint->cards()->where('id', $cardId)->firstOrFail();
         if (!$card) {
             Toaster::error(__('board.toast.card_not_found'));
             return;
@@ -274,7 +288,9 @@ class Board extends Component
 
     #[On('taskConvertToCardInitiated')]
     public function handleTaskConvertToCard($taskId) {
-        $task = Task::where('id', $taskId)->firstOrFail();
+        if (!$this->allowInActiveSprint($this->sprint)) return;
+
+        $task = Task::whereRelation('card', 'sprint_uuid', $this->sprint->uuid)->where('id', $taskId)->firstOrFail();
         if (!$task) {
             Toaster::error(__('board.toast.card_not_found'));
             return;
@@ -323,11 +339,15 @@ class Board extends Component
 
     #[On('taskDeleteInitiated')]
     public function handleTaskDelete($taskId) {
-        $this->taskToModify = Task::where('id', $taskId)->firstOrFail();
+        if (!($this->allowManager() && $this->allowInActiveSprint($this->sprint))) return;
+
+        $this->taskToModify = Task::whereRelation('card', 'sprint_uuid', $this->sprint->uuid)->where('id', $taskId)->firstOrFail();
         $this->showDeleteTaskModal = true;
     }
 
     public function confirmDeleteTask() {
+        if (!($this->allowManager() && $this->allowInActiveSprint($this->sprint))) return;
+
         if (!$this->taskToModify) {
             Toaster::error(__('board.toast.task_not_found'));
             $this->showDeleteTaskModal = false;

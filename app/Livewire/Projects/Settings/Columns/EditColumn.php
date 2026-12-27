@@ -2,14 +2,16 @@
 
 namespace App\Livewire\Projects\Settings\Columns;
 
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\ColumnColor;
 use App\Models\Project;
-use App\Models\ProjectColumn;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class EditColumn extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $column;
 
@@ -26,7 +28,7 @@ class EditColumn extends Component
 
     public function mount($uuid, $columnId) {
         $this->project = Project::where('uuid', $uuid)->firstOrFail();
-        $this->column = ProjectColumn::where('id', $columnId)->firstOrFail();
+        $this->column = $this->project->columns()->where('id', $columnId)->firstOrFail();
 
         $this->colors = ColumnColor::all();
 
@@ -44,6 +46,8 @@ class EditColumn extends Component
     }
 
     public function update() {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'colorId' => ['required', 'exists:column_colors,id'],

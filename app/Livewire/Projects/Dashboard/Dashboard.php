@@ -3,11 +3,14 @@
 namespace App\Livewire\Projects\Dashboard;
 
 use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
 use Livewire\Component;
 
 class Dashboard extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $sprints;
     public $shownSprints;

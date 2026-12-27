@@ -4,13 +4,17 @@ namespace App\Livewire\Components\Backlog;
 
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\BacklogTaskAssignee;
 use App\Models\Log;
+use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class TaskCard extends Component
 {
+    use AuthorizesProject;
+
     public $task;
     public $taskTitle;
 
@@ -36,6 +40,10 @@ class TaskCard extends Component
     public $sprintOrBacklog = 'sprint';
     public $column;
     public $position = 'top';
+
+    protected function authorizedProject(): Project {
+        return $this->task->card->backlog->project;
+    }
 
     public function mount($task, $users) {
         $this->task = $task;
@@ -129,6 +137,8 @@ class TaskCard extends Component
     }
 
     public function toggleAssignee($userUuid, $isChecked) {
+        if (!$this->allowAssignee($userUuid, $isChecked)) return;
+
         if ($isChecked) {
             BacklogTaskAssignee::firstOrCreate([
                 'backlog_task_id' => $this->task->id,

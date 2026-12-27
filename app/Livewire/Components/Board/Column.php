@@ -3,13 +3,17 @@
 namespace App\Livewire\Components\Board;
 
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Card as CardModel;
 use App\Models\Log;
+use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class Column extends Component
 {
+    use AuthorizesProject;
+
     public $column;
     public $sprint;
     public $cards;
@@ -19,6 +23,10 @@ class Column extends Component
     public $cardName = '';
 
     public $refreshKey = 0;
+
+    protected function authorizedProject(): Project {
+        return $this->sprint->project;
+    }
 
     public function mount($column, $sprint, $users, $refreshKey) {
         $this->column = $column->load([
@@ -35,6 +43,8 @@ class Column extends Component
     }
 
     public function addCard() {
+        if (!$this->allowInActiveSprint($this->sprint)) return;
+
         $card = CardModel::create([
             'sprint_uuid' => $this->sprint->uuid,
             'title' => $this->cardName ?: 'New Card',

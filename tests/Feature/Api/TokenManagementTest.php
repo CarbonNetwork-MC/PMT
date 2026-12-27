@@ -3,6 +3,7 @@
 use App\Livewire\Projects\Settings\API;
 use App\Models\Log;
 use App\Models\Project;
+use App\Models\ProjectRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -87,12 +88,20 @@ test('an owner can revoke a token, but not one of another project', function () 
 test('someone who lost access cannot create or revoke tokens from an open page', function () {
     $token = $this->project->createToken('existing')->accessToken;
     $this->actingAs($this->stranger);
+    $open = fn () => Livewire::test(API::class, ['uuid' => $this->project->uuid]);
 
-    Livewire::test(API::class, ['uuid' => $this->project->uuid])
+    // Removed from the project: every request is refused
+    $open()->call('generateApiToken')->assertForbidden();
+    $open()->call('confirmRevokeToken')->assertForbidden();
+
+    // Still a member, but no longer an admin
+    $this->project->members()->create(['user_uuid' => $this->stranger->uuid, 'project_role_id' => ProjectRole::where('slug', 'member')->value('id')]);
+    $open()
         ->set('tokenName', 'Sneaky')
         ->call('generateApiToken')
         ->set('revokeTokenId', $token->id)
-        ->call('confirmRevokeToken');
+        ->call('confirmRevokeToken')
+        ->assertOk();
 
     expect($this->project->tokens()->pluck('name')->all())->toBe(['existing']);
 });

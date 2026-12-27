@@ -5,6 +5,7 @@ namespace App\Livewire\Projects\Backlog;
 use App\Actions\MoveCard;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Backlog as BacklogModel;
 use App\Models\BacklogCard;
 use App\Models\BacklogCardAssignee;
@@ -12,7 +13,7 @@ use App\Models\BacklogTask;
 use App\Models\BacklogTaskAssignee;
 use App\Models\Log;
 use App\Models\Project;
-use App\Models\Sprint;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -21,6 +22,8 @@ use Throwable;
 
 class Overview extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $backlogs;
 
@@ -109,8 +112,17 @@ class Overview extends Component
         }
     }
 
+    // The browser sends the ids of cards and tasks, so only look inside this project
+    private function projectCards(): Builder {
+        return BacklogCard::whereRelation('backlog', 'project_uuid', $this->project->uuid);
+    }
+
+    private function projectTasks(): Builder {
+        return BacklogTask::whereRelation('card.backlog', 'project_uuid', $this->project->uuid);
+    }
+
     public function openBacklog($backlogUuid) {
-        $this->selectedBacklog = BacklogModel::where('uuid', $backlogUuid)->with(['cards.assignees', 'cards.tasks.assignees'])->first();
+        $this->selectedBacklog = $this->project->backlogs()->where('uuid', $backlogUuid)->with(['cards.assignees', 'cards.tasks.assignees'])->firstOrFail();
         $this->selectedCard = null;
     }
 
@@ -211,7 +223,7 @@ class Overview extends Component
     }
 
     public function editBucket($backlogId) {
-        $this->bucketToEdit = BacklogModel::where('uuid', $backlogId)->first();
+        $this->bucketToEdit = $this->project->backlogs()->where('uuid', $backlogId)->firstOrFail();
         $this->bucketName = $this->bucketToEdit->name;
         $this->showBucketEditModal = true;
     }
@@ -251,7 +263,7 @@ class Overview extends Component
     }
 
     public function removeBucket($backlogId) {
-        $this->bucketToDelete = BacklogModel::where('uuid', $backlogId)->first();
+        $this->bucketToDelete = $this->project->backlogs()->where('uuid', $backlogId)->firstOrFail();
         $this->showDeleteBucketModal = true;
     }
 
@@ -334,16 +346,22 @@ class Overview extends Component
 
     #[On('backlogCardDeleteInitiated')]
     public function handleBacklogCardDeleteInitiated($cardId) {
-        $this->cardToModify = BacklogCard::where('id', $cardId)->first();
+        if (!$this->allowManager()) return;
+
+        $this->cardToModify = $this->projectCards()->where('id', $cardId)->first();
         $this->showDeleteCardModal = true;
     }
 
     public function deleteCard($cardId) {
-        $this->cardToModify = BacklogCard::where('id', $cardId)->first();
+        if (!$this->allowManager()) return;
+
+        $this->cardToModify = $this->projectCards()->where('id', $cardId)->first();
         $this->showDeleteCardModal = true;
     }
 
     public function confirmDeleteCard() {
+        if (!$this->allowManager()) return;
+
         if (!$this->cardToModify) {
             Toaster::error(__('backlog.toasts.card_not_found'));
             $this->showDeleteCardModal = false;
@@ -397,16 +415,21 @@ class Overview extends Component
         ?int $column,
         string $position
     ): void {
+        if (!$this->allowManager()) return;
+
+        $target = $this->findMoveTarget($sprintOrBacklog, $selectedEntityUuid);
+        if (!$target) return;
+
         $this->selectedCard = null;
 
         try {
             $moveCard = app(MoveCard::class);
-            $backlogCard = BacklogCard::findOrFail($cardId);
+            $backlogCard = $this->projectCards()->findOrFail($cardId);
 
-            if ($sprintOrBacklog === 'backlog') {
-                $moveCard->backlogCardToBacklog($backlogCard, BacklogModel::findOrFail($selectedEntityUuid), $position);
+            if ($target instanceof BacklogModel) {
+                $moveCard->backlogCardToBacklog($backlogCard, $target, $position);
             } else {
-                $moveCard->backlogCardToSprint($backlogCard, Sprint::findOrFail($selectedEntityUuid), $column, $position);
+                $moveCard->backlogCardToSprint($backlogCard, $target, $column, $position);
             }
         } catch (Throwable $exception) {
             report($exception);
@@ -424,7 +447,7 @@ class Overview extends Component
 
     #[On('backlogCardCopyInitiated')]
     public function handleBacklogCardCopy($cardId) {
-        $card = BacklogCard::where('id', $cardId)->firstOrFail();
+        $card = $this->projectCards()->where('id', $cardId)->firstOrFail();
         if (!$card) {
             Toaster::error(__('backlog.toasts.card_not_found'));
             return;
@@ -497,7 +520,7 @@ class Overview extends Component
 
     #[On('taskConvertToBacklogCardInitiated')]
     public function handleTaskConvertToBacklogCard($taskId) {
-        $task = BacklogTask::where('id', $taskId)->firstOrFail();
+        $task = $this->projectTasks()->where('id', $taskId)->firstOrFail();
         if (!$task) {
             Toaster::error(__('backlog.toasts.task_not_found'));
             return;
@@ -554,11 +577,15 @@ class Overview extends Component
 
     #[On('backlogTaskDeleteInitiated')]
     public function handleBacklogTaskDelete($taskId) {
-        $this->taskToModify = BacklogTask::where('id', $taskId)->first();
+        if (!$this->allowManager()) return;
+
+        $this->taskToModify = $this->projectTasks()->where('id', $taskId)->first();
         $this->showDeleteTaskModal = true;
     }
 
     public function confirmDeleteTask() {
+        if (!$this->allowManager()) return;
+
         if (!$this->taskToModify) {
             Toaster::error(__('backlog.toasts.task_not_found'));
             $this->showDeleteTaskModal = false;

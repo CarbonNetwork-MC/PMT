@@ -5,9 +5,10 @@ namespace App\Livewire\Components\Board;
 use App\Actions\MoveCard;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
-use App\Models\Backlog;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\CardAssignee;
 use App\Models\Log;
+use App\Models\Project;
 use App\Models\Sprint;
 use App\Models\Task;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,8 @@ use Throwable;
 
 class Modal extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $card;
     public $users;
@@ -53,6 +56,10 @@ class Modal extends Component
     public $sprintOrBacklog = 'sprint';
     public $column;
     public $position = 'top';
+
+    protected function authorizedProject(): Project {
+        return $this->card->sprint->project;
+    }
 
     public function mount($project, $card, $users) {
         $this->project = $project;
@@ -125,6 +132,8 @@ class Modal extends Component
     }
 
     public function addTaskToColumn() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         if (empty($this->taskName)) {
             Toaster::error(__('board.toast.task_name_required'));
             return;
@@ -176,6 +185,8 @@ class Modal extends Component
     }
 
     public function saveTitle() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         $title = $this->cardTitle;
         if (empty($title)) {
             Toaster::error(__('board.toast.title_required'));
@@ -208,6 +219,8 @@ class Modal extends Component
     }
 
     public function saveDescription() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         $description = $this->cardDescription;
         if (empty($description)) $description = null;
 
@@ -254,6 +267,8 @@ class Modal extends Component
     }
 
     public function updateCardOrder($groups) {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         $oldOrder = $this->card->tasks()
             ->get(['id', 'status', 'task_index'])
             ->mapWithKeys(fn ($task) => [
@@ -321,7 +336,7 @@ class Modal extends Component
             $status = $group['value'];
 
             foreach ($group['items'] as $item) {
-                Task::where('id', $item['value'])->update([
+                $this->card->tasks()->where('id', $item['value'])->update([
                     'status' => $status,
                     'task_index' => $item['order'],
                 ]);
@@ -356,6 +371,8 @@ class Modal extends Component
     }
 
     public function updateApprovalStatus($status) {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         $originalStatus = $this->card->approval_status;
 
         $this->card->approval_status = $status;
@@ -383,6 +400,8 @@ class Modal extends Component
     }
 
     public function toggleAssignee($userUuid, $isChecked) {
+        if (!($this->allowInActiveSprint($this->card->sprint) && $this->allowAssignee($userUuid, $isChecked))) return;
+
         if ($isChecked) {
             CardAssignee::firstOrCreate([
                 'card_id' => $this->card->id,
@@ -421,6 +440,8 @@ class Modal extends Component
     }
 
     public function clearAssignees() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         CardAssignee::where('card_id', $this->card->id)->delete();
 
         Log::create([
@@ -442,6 +463,8 @@ class Modal extends Component
     }
 
     public function assignToMe() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         CardAssignee::firstOrCreate([
             'card_id' => $this->card->id,
             'user_uuid' => auth()->user()->uuid,
@@ -477,11 +500,16 @@ class Modal extends Component
     }
 
     public function moveCard(MoveCard $moveCard) {
+        if (!($this->allowManager() && $this->allowInActiveSprint($this->card->sprint))) return;
+
+        $target = $this->findMoveTarget($this->sprintOrBacklog, $this->selectedEntityUuid);
+        if (!$target) return;
+
         try {
-            if ($this->sprintOrBacklog === 'sprint') {
-                $moveCard->cardToSprint($this->card, Sprint::findOrFail($this->selectedEntityUuid), $this->column, $this->position);
+            if ($target instanceof Sprint) {
+                $moveCard->cardToSprint($this->card, $target, $this->column, $this->position);
             } else {
-                $moveCard->cardToBacklog($this->card, Backlog::findOrFail($this->selectedEntityUuid), $this->position);
+                $moveCard->cardToBacklog($this->card, $target, $this->position);
             }
         } catch (Throwable $exception) {
             report($exception);
@@ -495,6 +523,8 @@ class Modal extends Component
     }
 
     public function updateCardDeadline() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         $this->validate([
             'deadlineInput' => ['nullable', 'date'],
         ]);

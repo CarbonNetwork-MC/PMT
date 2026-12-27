@@ -3,21 +3,26 @@
 namespace App\Livewire\Components\Board;
 
 use App\Actions\MoveCard;
+use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
-use App\Models\Backlog;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Card as CardModel;
 use App\Models\CardAssignee;
 use App\Models\Log;
+use App\Models\Project;
 use App\Models\Sprint;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
-use App\Helpers\CheckIfUserIsAdmin;
 use Throwable;
 
 class Card extends Component
 {
+    use AuthorizesProject;
+
+    #[Locked]
     public $cardId;
     public $card;
     public $users;
@@ -40,6 +45,10 @@ class Card extends Component
     public $sprintOrBacklog = 'sprint';
     public $column;
     public $position = 'top';
+
+    protected function authorizedProject(): Project {
+        return $this->card->sprint->project;
+    }
 
     public function mount($card, $users) {
         $this->cardId = $card->id;
@@ -111,6 +120,8 @@ class Card extends Component
     }
 
     public function toggleAssignee($userUuid, $isChecked) {
+        if (!($this->allowInActiveSprint($this->card->sprint) && $this->allowAssignee($userUuid, $isChecked))) return;
+
         if ($isChecked) {
             CardAssignee::firstOrCreate([
                 'card_id' => $this->cardId,
@@ -124,8 +135,8 @@ class Card extends Component
 
         Log::create([
             'user_uuid' => auth()->user()->uuid,
-            'project_uuid' => $this->selectedProject->uuid,
-            'sprint_uuid' => $this->sprintOrBacklog === 'sprint' ? $this->selectedEntityUuid : null,
+            'project_uuid' => $this->card->sprint->project_uuid,
+            'sprint_uuid' => $this->card->sprint_uuid,
             'card_id' => $this->cardId,
             'action' => $isChecked ? 'create' : 'delete',
             'table' => 'card_assignees',
@@ -142,20 +153,22 @@ class Card extends Component
                     'sprint' => $this->card->sprint ? $this->card->sprint->name : 'N/A',
                 ]),
             'environment' => app()->environment(),
-            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->selectedProject->uuid)
+            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->card->sprint->project_uuid)
         ]);
 
         $this->loadCard();
     }
 
     public function clearAssignees() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         CardAssignee::where('card_id', $this->cardId)->delete();
         $this->loadCard();
 
         Log::create([
             'user_uuid' => auth()->user()->uuid,
-            'project_uuid' => $this->selectedProject->uuid,
-            'sprint_uuid' => $this->sprintOrBacklog === 'sprint' ? $this->selectedEntityUuid : null,
+            'project_uuid' => $this->card->sprint->project_uuid,
+            'sprint_uuid' => $this->card->sprint_uuid,
             'card_id' => $this->cardId,
             'action' => 'delete',
             'table' => 'card_assignees',
@@ -165,11 +178,13 @@ class Card extends Component
                 'sprint' => $this->card->sprint ? $this->card->sprint->name : 'N/A',
             ]),
             'environment' => app()->environment(),
-            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->selectedProject->uuid)
+            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->card->sprint->project_uuid)
         ]);
     }
 
     public function assignToMe() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         CardAssignee::firstOrCreate([
             'card_id' => $this->cardId,
             'user_uuid' => auth()->user()->uuid,
@@ -177,8 +192,8 @@ class Card extends Component
 
         Log::create([
             'user_uuid' => auth()->user()->uuid,
-            'project_uuid' => $this->selectedProject->uuid,
-            'sprint_uuid' => $this->sprintOrBacklog === 'sprint' ? $this->selectedEntityUuid : null,
+            'project_uuid' => $this->card->sprint->project_uuid,
+            'sprint_uuid' => $this->card->sprint_uuid,
             'card_id' => $this->cardId,
             'action' => 'create',
             'table' => 'card_assignees',
@@ -189,7 +204,7 @@ class Card extends Component
                 'sprint' => $this->card->sprint ? $this->card->sprint->name : 'N/A',
             ]),
             'environment' => app()->environment(),
-            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->selectedProject->uuid)
+            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->card->sprint->project_uuid)
         ]);
 
         $this->loadCard();
@@ -200,13 +215,18 @@ class Card extends Component
     }
     
     public function moveCard(MoveCard $moveCard) {
+        if (!($this->allowManager() && $this->allowInActiveSprint($this->card->sprint))) return;
+
         $card = CardModel::findOrFail($this->cardId);
 
+        $target = $this->findMoveTarget($this->sprintOrBacklog, $this->selectedEntityUuid);
+        if (!$target) return;
+
         try {
-            if ($this->sprintOrBacklog === 'sprint') {
-                $moveCard->cardToSprint($card, Sprint::findOrFail($this->selectedEntityUuid), $this->column, $this->position);
+            if ($target instanceof Sprint) {
+                $moveCard->cardToSprint($card, $target, $this->column, $this->position);
             } else {
-                $moveCard->cardToBacklog($card, Backlog::findOrFail($this->selectedEntityUuid), $this->position);
+                $moveCard->cardToBacklog($card, $target, $this->position);
             }
         } catch (Throwable $exception) {
             report($exception);
@@ -223,6 +243,8 @@ class Card extends Component
     }
 
     public function updateCardDeadline() {
+        if (!$this->allowInActiveSprint($this->card->sprint)) return;
+
         $this->validate([
             'deadlineInput' => ['nullable', 'date'],
         ]);
@@ -236,8 +258,8 @@ class Card extends Component
 
         Log::create([
             'user_uuid' => auth()->user()->uuid,
-            'project_uuid' => $this->selectedProject->uuid,
-            'sprint_uuid' => $this->sprintOrBacklog === 'sprint' ? $this->selectedEntityUuid : null,
+            'project_uuid' => $this->card->sprint->project_uuid,
+            'sprint_uuid' => $this->card->sprint_uuid,
             'card_id' => $this->cardId,
             'action' => 'update',
             'table' => 'cards',
@@ -253,7 +275,7 @@ class Card extends Component
                     'sprint' => $this->card->sprint ? $this->card->sprint->name : 'N/A',
                 ]),
             'environment' => app()->environment(),
-            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->selectedProject->uuid)
+            'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->card->sprint->project_uuid)
         ]);
 
         $this->loadCard();

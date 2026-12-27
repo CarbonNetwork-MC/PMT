@@ -2,14 +2,15 @@
 
 namespace App\Livewire\Projects\Archive;
 
-use App\Models\Card;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
-use App\Models\Sprint;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
 class Board extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $sprint;
 
@@ -22,7 +23,7 @@ class Board extends Component
 
     public function mount($uuid, $sprintUuid) {
         $this->project = Project::where('uuid', $uuid)->firstOrFail();
-        $this->sprint = Sprint::where('uuid', $sprintUuid)->firstOrFail();
+        $this->sprint = $this->project->sprints()->where('uuid', $sprintUuid)->firstOrFail();
 
         $this->columns = $this->project->columns()
             ->with('cards.assignees.user')
@@ -37,7 +38,7 @@ class Board extends Component
 
     #[On('cardSelected')]
     public function handleCardSelected($cardId) {
-        $this->selectedCard = Card::where('id', $cardId['cardId'])->first();
+        $this->selectedCard = $this->sprint->cards()->where('id', $cardId['cardId'])->first();
     }
 
     #[On('closeCardModal')]

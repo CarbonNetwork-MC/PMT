@@ -5,13 +5,17 @@ namespace App\Livewire\Components\Board;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
 use App\Helpers\TimeFormatter;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
+use App\Models\Project;
 use App\Models\TaskAssignee;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class TaskCard extends Component
 {
+    use AuthorizesProject;
+
     public $task;
     public $taskTitle;
 
@@ -38,6 +42,10 @@ class TaskCard extends Component
     public $column;
     public $position = 'top';
 
+
+    protected function authorizedProject(): Project {
+        return $this->task->card->sprint->project;
+    }
 
     public function mount($task, $users) {
         $this->task = $task;
@@ -104,6 +112,8 @@ class TaskCard extends Component
     }
 
     public function updateTitle() {
+        if (!$this->allowInActiveSprint($this->task->card->sprint)) return;
+
         $this->validate([
             'taskTitle' => ['required', 'string', 'max:255'],
         ]);
@@ -138,6 +148,8 @@ class TaskCard extends Component
     }
 
     public function toggleAssignee($userUuid, $isChecked) {
+        if (!($this->allowInActiveSprint($this->task->card->sprint) && $this->allowAssignee($userUuid, $isChecked))) return;
+
         if ($isChecked) {
             TaskAssignee::firstOrCreate([
                 'task_id' => $this->task->id,
@@ -180,6 +192,8 @@ class TaskCard extends Component
     }
 
     public function clearAssignees() {
+        if (!$this->allowInActiveSprint($this->task->card->sprint)) return;
+
         TaskAssignee::where('task_id', $this->task->id)->delete();
 
         Log::create([
@@ -205,6 +219,8 @@ class TaskCard extends Component
     }
 
     public function assignToMe() {
+        if (!$this->allowInActiveSprint($this->task->card->sprint)) return;
+
         TaskAssignee::firstOrCreate([
             'task_id' => $this->task->id,
             'user_uuid' => auth()->user()->uuid,
@@ -250,6 +266,8 @@ class TaskCard extends Component
     }
 
     public function updateEstimatedTime(){
+        if (!$this->allowInActiveSprint($this->task->card->sprint)) return;
+
         $data = $this->validate([
             'estimatedTimeInput' => [
                 'nullable',
@@ -293,6 +311,8 @@ class TaskCard extends Component
     }
 
     public function updateActualTime() {
+        if (!$this->allowInActiveSprint($this->task->card->sprint)) return;
+
         $this->validate([
             'actualTimeInput' => [
                 'nullable',
@@ -336,6 +356,8 @@ class TaskCard extends Component
     }
 
     public function updateDeadline() {
+        if (!$this->allowInActiveSprint($this->task->card->sprint)) return;
+
         $this->validate([
             'deadlineInput' => ['nullable', 'date'],
         ]);

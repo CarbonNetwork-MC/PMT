@@ -16,6 +16,11 @@ class ProjectMember extends Model
         'project_role_id',
     ];
 
+    // The key is project + user. Without the project, saving or deleting one membership changes all memberships of the user.
+    protected function setKeysForSaveQuery($query) {
+        return parent::setKeysForSaveQuery($query)->where('project_uuid', $this->getOriginal('project_uuid', $this->project_uuid));
+    }
+
     public function project(): BelongsTo {
         return $this->belongsTo(Project::class, 'project_id', 'uuid');
     }

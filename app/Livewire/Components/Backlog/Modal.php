@@ -4,10 +4,12 @@ namespace App\Livewire\Components\Backlog;
 
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\BacklogCard;
 use App\Models\BacklogCardAssignee;
 use App\Models\BacklogTask;
 use App\Models\Log;
+use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -15,6 +17,8 @@ use Masmerise\Toaster\Toaster;
 
 class Modal extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public ?BacklogCard $card = null;
     public $users;
@@ -50,6 +54,10 @@ class Modal extends Component
     public $sprintOrBacklog = 'sprint';
     public $column;
     public $position = 'top';
+
+    protected function authorizedProject(): Project {
+        return $this->card->backlog->project;
+    }
 
     public function mount($project, $card, $users) {
         $this->project = $project;
@@ -321,7 +329,7 @@ class Modal extends Component
             $status = $group['value'];
 
             foreach ($group['items'] as $item) {
-                BacklogTask::where('id', $item['value'])->update([
+                $this->card->tasks()->where('id', $item['value'])->update([
                     'status' => $status,
                     'task_index' => $item['order'],
                 ]);
@@ -385,6 +393,8 @@ class Modal extends Component
     }
 
     public function toggleAssignee($userUuid, $isChecked) {
+        if (!$this->allowAssignee($userUuid, $isChecked)) return;
+
         if ($isChecked) {
             BacklogCardAssignee::firstOrCreate([
                 'backlog_card_id' => $this->card->id,

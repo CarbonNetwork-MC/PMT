@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects\Settings;
 
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
 use App\Models\ProjectColumn;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,8 @@ use Masmerise\Toaster\Toaster;
 
 class ProjectColumns extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $projectColumns;
 
@@ -38,23 +41,17 @@ class ProjectColumns extends Component
     }
 
     public function removeColumn($columnId) {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowManagerOrAppAdmin()) return;
 
         $this->removeColumnId = $columnId;
         $this->showRemoveColumnModal = true;
     }
 
     public function confirmRemoveColumn() {
-        if (!$this->isProjectOwner && !$this->isProjectAdmin && !$this->isAppAdmin) {
-            Toaster::error(__('general.toasts.unauthorized'));
-            return;
-        }
+        if (!$this->allowManagerOrAppAdmin()) return;
 
         DB::transaction(function () {
-            $column = ProjectColumn::findOrFail($this->removeColumnId);
+            $column = $this->project->columns()->findOrFail($this->removeColumnId);
 
             // Determine fallback column (first available excluding current)
             $fallbackColumn = ProjectColumn::where('project_uuid', $this->project->uuid)

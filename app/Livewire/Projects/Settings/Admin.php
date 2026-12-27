@@ -3,17 +3,19 @@
 namespace App\Livewire\Projects\Settings;
 
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Log;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\ProjectRole;
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
 
 class Admin extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $projectMembers;
 
@@ -39,11 +41,13 @@ class Admin extends Component
 
     public function updated($key, $value) {
         if ($key === 'newOwnerId') {
-            $this->newOwner = User::where('uuid', $value)->first();
+            $this->newOwner = $this->project->members()->where('user_uuid', $value)->first()?->user;
         }
     }
 
     public function changeOwner() {
+        if (!$this->allowOwnerOrAppAdmin()) return;
+
         if (!$this->newOwner) {
             Toaster::error(__('settings.toast.no_other_members'));
             return;
@@ -53,6 +57,10 @@ class Admin extends Component
     }
 
     public function confirmChangeOwner() {
+        if (!$this->allowOwnerOrAppAdmin()) return;
+
+        if (!$this->allowIf($this->newOwner && $this->project->members()->where('user_uuid', $this->newOwner->uuid)->exists())) return;
+
         $oldOwner = $this->project->owner;
 
         // Update project owner
@@ -94,6 +102,8 @@ class Admin extends Component
     }
 
     public function confirmDeleteProject() {
+        if (!$this->allowOwnerOrAppAdmin()) return;
+
         $this->project->delete();
 
         return redirect()->route('projects.render')->success(__('settings.toast.project_deleted'));

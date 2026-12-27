@@ -21,7 +21,7 @@ class EnsureSprintIsArchived
         $sprintUuid = $request->route('sprintUuid');
         if (!$sprintUuid) abort(400, 'Sprint UUID is required.');
 
-        $sprint = Sprint::where('uuid', $sprintUuid)->firstOrFail();
+        $sprint = Sprint::where('uuid', $sprintUuid)->where('project_uuid', $request->route('uuid'))->firstOrFail();
         if ($sprint->is_archived === false) {
             return redirect()->route('projects.archive.render', ['uuid' => $sprint->project->uuid])->error(__('archive.messages.sprint_not_archived', ['name' => $sprint->name]));
         }

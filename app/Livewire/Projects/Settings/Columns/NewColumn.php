@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects\Settings\Columns;
 
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\ColumnColor;
 use App\Models\Project;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +10,8 @@ use Livewire\Component;
 
 class NewColumn extends Component
 {
+    use AuthorizesProject;
+
     public $project;
     public $colors;
 
@@ -39,6 +42,8 @@ class NewColumn extends Component
     }
 
     public function save() {
+        if (!$this->allowManagerOrAppAdmin()) return;
+
         $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'colorId' => ['required', 'exists:column_colors,id'],
