@@ -6,6 +6,7 @@ use App\Actions\MoveCard;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
 use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\RefreshesOpenCard;
 use App\Models\CardAssignee;
 use App\Models\Log;
 use App\Models\Project;
@@ -19,7 +20,7 @@ use Throwable;
 
 class Modal extends Component
 {
-    use AuthorizesProject;
+    use AuthorizesProject, RefreshesOpenCard;
 
     public $project;
     public $card;
@@ -70,10 +71,7 @@ class Modal extends Component
         $this->cardTitle = $card->title;
         $this->cardDescription = $card->description;
 
-        $tasks = $card->tasks()->with('assignees.user')->get();
-        foreach ($this->columns as &$column) {
-            $column['cards'] = $tasks->where('status', $column['type'])->values();
-        }
+        $this->loadTasks();
 
         $this->isProjectAdminOrOwner = CheckProjectPermissions::isProjectAdminOrOwner(Auth::user(), $this->project);
 
@@ -248,6 +246,7 @@ class Modal extends Component
 
     private function loadCard() {
         $this->card->refresh();
+        $this->syncFields();
         $this->dispatch('cardRefreshed', ['cardId' => $this->card->id]);
     }
 

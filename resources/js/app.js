@@ -9,6 +9,11 @@ import 'flowbite';
 // Livewire SortableJS
 import '@wotz/livewire-sortablejs';
 
+// Live updates
+import liveUpdates from './live-updates';
+
+document.addEventListener('alpine:init', () => window.Alpine.data('liveUpdates', liveUpdates));
+
 // Fancybox
 import { Fancybox } from "@fancyapps/ui/dist/fancybox/";
 import "@fancyapps/ui/dist/fancybox/fancybox.css";

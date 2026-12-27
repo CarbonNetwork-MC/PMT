@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Helpers\ProjectVersion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Log extends Model
 {
+    protected static function booted(): void {
+        static::created(fn (Log $log) => ProjectVersion::renew($log->project_uuid));
+    }
+
     protected $fillable = [
         'user_uuid',
         'token_id',

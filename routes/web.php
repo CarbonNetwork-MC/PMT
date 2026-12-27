@@ -1,5 +1,6 @@
 <?php
 
+use App\Helpers\ProjectVersion;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,6 +50,10 @@ Route::middleware(['auth', 'locale'])->group(function() {
             ->name('projects.new.render');
     
         Route::middleware(['project-view'])->group(function() {
+            // ? Live updates, open pages ask this every few seconds
+            Route::get('/{uuid}/version', fn (string $uuid) => ['version' => ProjectVersion::current($uuid)])
+                ->name('projects.version');
+
             // ? Dashboard
             Route::get('/{uuid}/dashboard', \App\Livewire\Projects\Dashboard\Dashboard::class)
                 ->name('projects.dashboard.render');

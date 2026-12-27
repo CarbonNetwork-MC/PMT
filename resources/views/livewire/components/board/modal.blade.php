@@ -28,7 +28,7 @@
                     </div>
 
                     @if ($card->sprint->status === 'active')
-                        <div x-show="isEditing" class="flex gap-4 mt-2">
+                        <div x-show="isEditing" data-live-safe class="flex gap-4 mt-2">
                             <p class="text-gray-600">#{{ $card->id }}</p>
                             <x-forms.text-input 
                                 width="w-160"
@@ -405,6 +405,7 @@
                     @if ($card->sprint->status === 'active')
                         <div
                             x-show="isEditing"
+                            data-live-safe
                             class="w-full"
                         >
                             <x-forms.text-area
@@ -492,7 +493,7 @@
                                         <livewire:components.board.task-card 
                                             :task="$task"
                                             :users="$users"
-                                            wire:key="task-{{ $task->id }}"
+                                            wire:key="task-{{ $task->id }}-{{ $taskVersions[$task->id] ?? 'new' }}"
                                         />
                                     </div>
                                 @endforeach

@@ -2,12 +2,19 @@
 
 namespace App\Models;
 
+use App\Helpers\ProjectVersion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProjectColumn extends Model
 {
+    // Changes to columns are not logged
+    protected static function booted(): void {
+        static::saved(fn (ProjectColumn $column) => ProjectVersion::renew($column->project_uuid));
+        static::deleted(fn (ProjectColumn $column) => ProjectVersion::renew($column->project_uuid));
+    }
+
     protected $fillable = [
         'project_uuid',
         'name',

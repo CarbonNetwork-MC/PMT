@@ -6,6 +6,7 @@ use App\Actions\MoveCard;
 use App\Helpers\ActivityLog;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
+use App\Helpers\ProjectVersion;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Backlog as BacklogModel;
 use App\Models\BacklogCard;
@@ -65,11 +66,13 @@ class Overview extends Component
     public $position = 'top';
 
     public $refreshKey = 0;
+    public $liveVersion;
 
     public $isProjectAdminOrOwner = false;
 
     public function mount($uuid) {
         $this->project = Project::where('uuid', $uuid)->firstOrFail();
+        $this->liveVersion = ProjectVersion::current($this->project); // Before loading, so no change is missed
         $this->backlogs = $this->project->backlogs()->with(['cards.assignees', 'cards.tasks.assignees'])->orderBy('created_at', 'desc')->get();
         $this->selectedBacklog = $this->backlogs->first();
 
@@ -167,11 +170,27 @@ class Overview extends Component
         }
     }
 
+    // Called by live-updates.js when something in the project changed
+    public function refreshLive() {
+        // The open card can be moved to another project
+        if ($this->selectedCard && !$this->projectCards()->where('id', $this->selectedCard->id)->exists()) $this->selectedCard = null;
+
+        $this->reloadBacklogState();
+        if ($this->selectedCard) $this->dispatch('openCardChanged');
+    }
+
     public function updateApprovalStatus($id, $status) {
         $card = $this->selectedBacklog->cards()->where('id', $id)->first();
+        $originalStatus = $card->approval_status;
 
         $card->approval_status = $status;
         $card->save();
+
+        ActivityLog::write($this->project, 'update', 'backlog_cards', ['approval_status' => $status], 'logs.backlog.card_approval_status_updated', [
+            'card' => $card->title,
+            'originalStatus' => $originalStatus,
+            'status' => $status,
+        ], ['backlog_uuid' => $card->backlog_uuid, 'backlog_card_id' => $card->id]);
     }
 
     #[On('closeBacklogCardModal')]
@@ -276,6 +295,8 @@ class Overview extends Component
             return;
         }
 
+        $this->bucketToDelete->delete();
+
         Log::create([
             'user_uuid' => Auth::user()->uuid,
             'project_uuid' => $this->project->uuid,
@@ -294,7 +315,6 @@ class Overview extends Component
 
         Toaster::success(__('backlog.toasts.bucket_deleted', ['bucket' => $this->bucketToDelete->name]));
 
-        $this->bucketToDelete->delete();
         $this->reset(['bucketToDelete', 'showDeleteBucketModal']);
 
         $this->reloadBacklogState();
@@ -370,6 +390,8 @@ class Overview extends Component
             return;
         }
 
+        $this->cardToModify->delete();
+
         Log::create([
             'user_uuid' => Auth::user()->uuid,
             'project_uuid' => $this->project->uuid,
@@ -393,7 +415,6 @@ class Overview extends Component
 
         Toaster::success(__('backlog.toasts.card_deleted', ['card' => $this->cardToModify->title]));
 
-        $this->cardToModify->delete();
         $this->reset(['cardToModify', 'showDeleteCardModal']);
 
         $this->reloadBacklogState();
@@ -639,6 +660,8 @@ class Overview extends Component
             return;
         }
 
+        $this->taskToModify->delete();
+
         Log::create([
             'user_uuid' => Auth::user()->uuid,
             'project_uuid' => $this->project->uuid,
@@ -660,7 +683,6 @@ class Overview extends Component
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
 
-        $this->taskToModify->delete();
         $this->reset(['taskToModify', 'showDeleteTaskModal']);
 
         $this->reloadBacklog();

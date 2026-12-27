@@ -5,6 +5,7 @@ namespace App\Livewire\Components\Backlog;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
 use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\RefreshesOpenCard;
 use App\Models\BacklogCard;
 use App\Models\BacklogCardAssignee;
 use App\Models\BacklogTask;
@@ -17,7 +18,7 @@ use Masmerise\Toaster\Toaster;
 
 class Modal extends Component
 {
-    use AuthorizesProject;
+    use AuthorizesProject, RefreshesOpenCard;
 
     public $project;
     public ?BacklogCard $card = null;
@@ -68,10 +69,7 @@ class Modal extends Component
         $this->cardTitle = $card->title;
         $this->cardDescription = $card->description;
 
-        $tasks = $card->tasks()->with('assignees.user')->get();
-        foreach ($this->columns as &$column) {
-            $column['cards'] = $tasks->where('status', $column['type'])->values();
-        }
+        $this->loadTasks();
 
         $this->isProjectAdminOrOwner = CheckProjectPermissions::isProjectAdminOrOwner(Auth::user(), $this->project);
 
@@ -244,6 +242,7 @@ class Modal extends Component
 
     private function loadCard() {
         $this->card->refresh();
+        $this->syncFields();
     }
 
     private function loadTasks() {

@@ -4,6 +4,7 @@ namespace App\Livewire\Projects\Board;
 
 use App\Helpers\ActivityLog;
 use App\Helpers\CheckIfUserIsAdmin;
+use App\Helpers\ProjectVersion;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Card;
 use App\Models\CardAssignee;
@@ -38,10 +39,12 @@ class Board extends Component
     public $showDeleteTaskModal = false;
 
     public $refreshKey = 0;
+    public $liveVersion;
 
     public function mount($uuid, $sprintUuid) {
         $this->project = Project::where('uuid', $uuid)->firstOrFail();
         $this->sprint = $this->project->sprints()->where('uuid', $sprintUuid)->firstOrFail();
+        $this->liveVersion = ProjectVersion::current($this->project); // Before loading, so no change is missed
 
         $this->columns = $this->project->columns()
             ->with('cards.assignees.user')
@@ -64,7 +67,16 @@ class Board extends Component
             ->orderBy('position')
             ->get();
 
-        $this->refreshKey = now()->timestamp;
+        $this->refreshKey++;
+    }
+
+    // Called by live-updates.js when something in the project changed
+    public function refreshLive() {
+        // The open card can be moved to another sprint
+        if ($this->selectedCard?->sprint_uuid !== $this->sprint->uuid) $this->selectedCard = null;
+
+        $this->reloadBoard();
+        if ($this->selectedCard) $this->dispatch('openCardChanged');
     }
 
     #[On('refreshBoard')]
@@ -188,6 +200,8 @@ class Board extends Component
             return;
         }
 
+        $this->cardToModify->delete();
+
         Log::create([
             'user_uuid' => auth()->user()->uuid,
             'project_uuid' => $this->project->uuid,
@@ -203,7 +217,6 @@ class Board extends Component
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
 
-        $this->cardToModify->delete();
         $this->reset(['cardToModify', 'showDeleteCardModal']);
 
         $this->reloadBoard();
@@ -386,6 +399,8 @@ class Board extends Component
             return;
         }
 
+        $this->taskToModify->delete();
+
         Log::create([
             'user_uuid' => auth()->user()->uuid,
             'project_uuid' => $this->project->uuid,
@@ -402,7 +417,6 @@ class Board extends Component
             'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
         ]);
 
-        $this->taskToModify->delete();
         $this->reset(['taskToModify', 'showDeleteTaskModal']);
 
         $this->reloadBoard();

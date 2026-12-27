@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Helpers\ActivityLog;
+use App\Helpers\ProjectVersion;
 use App\Models\Backlog;
 use App\Models\BacklogCard;
 use App\Models\Card;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Moves cards between sprints and backlogs, used by both the board and the API.
  * Position is 'top' or 'bottom'.
+ *
+ * The log goes to the project that the card came from, so the target project needs its own new version.
  */
 class MoveCard
 {
@@ -38,6 +41,7 @@ class MoveCard
                 'toColumn' => $column->name,
                 ...$from,
             ], ['sprint_uuid' => $sprint->uuid, 'card_id' => $card->id]);
+            ProjectVersion::renew($sprint->project_uuid);
 
             return $card;
         });
@@ -66,6 +70,7 @@ class MoveCard
             ], ['backlog_uuid' => $backlog->uuid, 'card_id' => $card->id, 'backlog_card_id' => $backlogCard->id]);
 
             $card->delete();
+            ProjectVersion::renew($backlog->project_uuid);
 
             return $backlogCard;
         });
@@ -101,6 +106,7 @@ class MoveCard
             ]);
 
             $backlogCard->delete();
+            ProjectVersion::renew($sprint->project_uuid);
 
             return $card;
         });
@@ -124,6 +130,7 @@ class MoveCard
                 'fromBacklog' => $from->name,
                 'toBacklog' => $backlog->name,
             ], ['backlog_uuid' => $backlog->uuid, 'backlog_card_id' => $backlogCard->id]);
+            ProjectVersion::renew($backlog->project_uuid);
 
             return $backlogCard;
         });

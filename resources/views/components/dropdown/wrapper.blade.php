@@ -34,6 +34,7 @@
     @endif
 
     <div
+        data-live-busy
         x-show="{{ $state }}"
         x-transition
         @click.outside="{{ $state }} = false"

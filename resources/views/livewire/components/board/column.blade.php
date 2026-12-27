@@ -26,7 +26,7 @@
     >
         {{-- New Card Skeleton --}}
         @if ($createNewCard)
-            <div class="bg-white dark:bg-gray-700 p-2 rounded-md">
+            <div class="bg-white dark:bg-gray-700 p-2 rounded-md" data-live-busy>
                 <input 
                     type="text" 
                     wire:model="cardName" 

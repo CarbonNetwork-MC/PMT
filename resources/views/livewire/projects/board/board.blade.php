@@ -1,4 +1,4 @@
-<div>
+<div x-data="liveUpdates('{{ route('projects.version', $project->uuid) }}', '{{ $liveVersion }}')">
     {{-- Page Title --}}
     @section('title', __('titles.projects.board') . ' | ' . $project->name . ' | ' . $sprint->name)
 
