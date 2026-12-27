@@ -31,7 +31,7 @@
                     @if ($isDeletedUser)
                         {{ $user?->name ? $user?->name . ' (Deleted)' : 'System' }}
                     @else
-                        {{ $user?->name ?? 'System' }} {{ $log->by_admin ? '(Admin)' : '' }}
+                        {{ $user?->name ?? 'System' }} {{ $log->by_admin ? '(Admin)' : '' }} {{ $log->token_id ? '(API)' : '' }}
                     @endif
                 </p>
 

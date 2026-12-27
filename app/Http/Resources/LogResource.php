@@ -19,6 +19,7 @@ class LogResource extends JsonResource
                 'uuid' => $this->user_uuid,
                 'name' => $this->user?->name,
             ],
+            'token_id' => $this->token_id,
             'sprint_uuid' => $this->sprint_uuid,
             'backlog_uuid' => $this->backlog_uuid,
             'card_id' => $this->card_id,

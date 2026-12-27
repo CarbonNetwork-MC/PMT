@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects\Backlog;
 
+use App\Actions\MoveCard;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
 use App\Models\Backlog as BacklogModel;
@@ -9,11 +10,10 @@ use App\Models\BacklogCard;
 use App\Models\BacklogCardAssignee;
 use App\Models\BacklogTask;
 use App\Models\BacklogTaskAssignee;
-use App\Models\Card;
 use App\Models\Log;
 use App\Models\Project;
+use App\Models\Sprint;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
@@ -400,125 +400,14 @@ class Overview extends Component
         $this->selectedCard = null;
 
         try {
-            DB::transaction(function () use (
-                $cardId,
-                $sprintOrBacklog,
-                $selectedEntityUuid,
-                $column,
-                $position
-            ) {
-                $backlogCard = BacklogCard::query()
-                    ->with([
-                        'tasks.assignees',
-                        'assignees',
-                    ])
-                    ->findOrFail($cardId);
+            $moveCard = app(MoveCard::class);
+            $backlogCard = BacklogCard::findOrFail($cardId);
 
-                if ($sprintOrBacklog === 'backlog') {
-                    $index = $position === 'top'
-                        ? 0
-                        : (BacklogCard::where('backlog_uuid', $selectedEntityUuid)
-                            ->max('card_index') ?? -1) + 1;
-
-                    BacklogCard::where('backlog_uuid', $selectedEntityUuid)
-                        ->where('card_index', '>=', $index)
-                        ->increment('card_index');
-
-                    $backlogCard->update([
-                        'backlog_uuid' => $selectedEntityUuid,
-                        'card_index' => $index,
-                    ]);
-
-                    Log::create([
-                        'user_uuid' => Auth::user()->uuid,
-                        'project_uuid' => $this->project->uuid,
-                        'backlog_uuid' => $this->selectedBacklog->uuid,
-                        'backlog_card_id' => $backlogCard->id,
-                        'action' => 'update',
-                        'table' => 'backlog_cards',
-                        'data' => json_encode([
-                            'title' => $backlogCard->title,
-                            'description' => $backlogCard->description,
-                            'approval_status' => $backlogCard->approval_status,
-                            'deadline' => $backlogCard->deadline,
-                            'moved_to_backlog_uuid' => $selectedEntityUuid,
-                        ]),
-                        'description' => __('logs.backlog.card_moved_backlog', [
-                            'card' => $backlogCard->title, 
-                            'fromBacklog' => optional($backlogCard->backlog)->name, 
-                            'toBacklog' => optional(BacklogModel::where('uuid', $selectedEntityUuid)->first())->name, 
-                        ]),
-                        'environment' => app()->environment(),
-                        'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
-                    ]);
-
-                    return;
-                }
-
-                $index = $position === 'top'
-                    ? 0
-                    : (Card::where('sprint_uuid', $selectedEntityUuid)
-                        ->max('card_index') ?? -1) + 1;
-
-                Card::where('sprint_uuid', $selectedEntityUuid)
-                    ->where('card_index', '>=', $index)
-                    ->increment('card_index');
-
-                $sprintCard = Card::create([
-                    'sprint_uuid' => $selectedEntityUuid,
-                    'title' => $backlogCard->title,
-                    'description' => $backlogCard->description,
-                    'column_id' => $column,
-                    'approval_status' => $backlogCard->approval_status,
-                    'card_index' => $index,
-                ]);
-
-                foreach ($backlogCard->tasks as $task) {
-                    $sprintTask = $sprintCard->tasks()->create([
-                        'description' => $task->description,
-                        'status' => $task->status,
-                        'task_index' => $task->task_index,
-                    ]);
-
-                    foreach ($task->assignees as $assignee) {
-                        $sprintTask->assignees()->create([
-                            'user_uuid' => $assignee->user_uuid,
-                        ]);
-                    }
-                }
-
-                foreach ($backlogCard->assignees as $assignee) {
-                    $sprintCard->assignees()->create([
-                        'user_uuid' => $assignee->user_uuid,
-                    ]);
-                }
-
-                Log::create([
-                    'user_uuid' => Auth::user()->uuid,
-                    'project_uuid' => $this->project->uuid,
-                    'backlog_uuid' => $this->selectedBacklog->uuid,
-                    'backlog_card_id' => $backlogCard->id,
-                    'action' => 'update',
-                    'table' => 'backlog_cards',
-                    'data' => json_encode([
-                        'title' => $backlogCard->title,
-                        'description' => $backlogCard->description,
-                        'approval_status' => $backlogCard->approval_status,
-                        'deadline' => $backlogCard->deadline,
-                        'moved_to_sprint_card_id' => $sprintCard->id,
-                    ]),
-                    'description' => __('logs.backlog.card_moved_sprints', [
-                        'card' => $backlogCard->title, 
-                        'fromBacklog' => $this->selectedBacklog->name, 
-                        'toSprint' => optional($sprintCard->sprint)->name,
-                        'toColumn' => optional($sprintCard->column)->name
-                    ]),
-                    'environment' => app()->environment(),
-                    'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
-                ]);
-
-                $backlogCard->delete();
-            });
+            if ($sprintOrBacklog === 'backlog') {
+                $moveCard->backlogCardToBacklog($backlogCard, BacklogModel::findOrFail($selectedEntityUuid), $position);
+            } else {
+                $moveCard->backlogCardToSprint($backlogCard, Sprint::findOrFail($selectedEntityUuid), $column, $position);
+            }
         } catch (Throwable $exception) {
             report($exception);
 

@@ -9,6 +9,7 @@ class Log extends Model
 {
     protected $fillable = [
         'user_uuid',
+        'token_id',
         'project_uuid',
         'sprint_uuid',
         'backlog_uuid',

@@ -96,3 +96,20 @@ test('someone who lost access cannot create or revoke tokens from an open page',
 
     expect($this->project->tokens()->pluck('name')->all())->toBe(['existing']);
 });
+
+test('write access has to be chosen and unknown abilities are refused', function () {
+    $this->actingAs($this->owner);
+
+    Livewire::test(API::class, ['uuid' => $this->project->uuid])
+        ->set('tokenName', 'Writer')
+        ->set('writeAbilities', ['cards:write'])
+        ->call('generateApiToken')
+        ->assertHasNoErrors()
+        ->assertSet('writeAbilities', [])
+        ->set('tokenName', 'Admin')
+        ->set('writeAbilities', ['*'])
+        ->call('generateApiToken')
+        ->assertHasErrors('writeAbilities.0');
+
+    expect($this->project->tokens()->sole()->abilities)->toBe(['project:read', 'cards:write']);
+});

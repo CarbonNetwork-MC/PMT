@@ -18,6 +18,13 @@ class EnsureProjectToken
     {
         abort_unless($request->user() instanceof Project, 403, 'A project API token is required.');
 
+        // Every change is logged under the name of the person who created the token
+        abort_if(
+            !$request->isMethodSafe() && !$request->user()->currentAccessToken()->created_by,
+            403,
+            'The creator of this token no longer exists, create a new token to make changes.'
+        );
+
         return $next($request);
     }
 }

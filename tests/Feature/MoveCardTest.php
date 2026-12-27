@@ -2,7 +2,9 @@
 
 use App\Livewire\Components\Board\Card as BoardCard;
 use App\Livewire\Components\Board\Modal;
+use App\Livewire\Projects\Backlog\Overview as BacklogOverview;
 use App\Livewire\Projects\Sprints\Overview;
+use App\Models\Log;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,4 +94,19 @@ test('completing a sprint can switch from sprint back to backlog', function () {
         ->assertSet('entityUuid', $this->otherSprint->uuid)
         ->set('completeSprintAction', 'backlog')
         ->assertSet('entityUuid', $this->backlog->uuid);
+});
+
+test('the backlog page moves cards to a sprint and to another backlog', function () {
+    $other = $this->project->backlogs()->create(['uuid' => (string) Str::uuid(), 'name' => 'Bugs']);
+    [$a, $b] = $this->backlog->cards()->orderBy('card_index')->get()->all();
+
+    Livewire::test(BacklogOverview::class, ['uuid' => $this->project->uuid])
+        ->call('moveBacklogCardRequested', $a->id, 'sprint', $this->sprint->uuid, $this->doing->id, 'top')
+        ->call('moveBacklogCardRequested', $b->id, 'backlog', $other->uuid, null, 'bottom');
+
+    expect(($this->order)($this->sprint->cards()->where('column_id', $this->doing->id)))->toHaveCount(2);
+    expect($this->sprint->cards()->where('column_id', $this->doing->id)->orderBy('card_index')->pluck('title')->all())->toBe(['A', 'A', 'B']);
+    expect($b->fresh()->backlog_uuid)->toBe($other->uuid);
+    expect(Log::pluck('user_uuid')->unique()->all())->toBe([$this->owner->uuid]);
+    expect(Log::whereNotNull('token_id')->exists())->toBeFalse();
 });

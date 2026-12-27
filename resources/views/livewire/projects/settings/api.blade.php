@@ -93,6 +93,18 @@
                                 ]"
                                 required
                             />
+                            <fieldset class="flex flex-col gap-y-2">
+                                <legend class="mb-2.5 text-sm font-medium text-black dark:text-white">{{ __('settings.labels.access') }}</legend>
+                                <x-forms.checkbox id="ability-read" label="{{ __('settings.abilities.project:read') }}" checked disabled />
+                                @foreach (\App\Models\PersonalAccessToken::WRITE_ABILITIES as $ability)
+                                    <x-forms.checkbox
+                                        id="ability-{{ $ability }}"
+                                        value="{{ $ability }}"
+                                        wire:model="writeAbilities"
+                                        label="{{ __('settings.abilities.' . $ability) }}"
+                                    />
+                                @endforeach
+                            </fieldset>
                             <div class="flex justify-end">
                                 <x-buttons.primary-button type="submit">
                                     {{ __('settings.buttons.create_token') }}
@@ -126,6 +138,7 @@
                         <x-slot name="headers">
                             <tr>
                                 <x-tables.table-header>{{ __('settings.labels.token_name') }}</x-tables.table-header>
+                                <x-tables.table-header>{{ __('settings.labels.access') }}</x-tables.table-header>
                                 <x-tables.table-header>{{ __('settings.labels.created_by') }}</x-tables.table-header>
                                 <x-tables.table-header>{{ __('settings.labels.last_used') }}</x-tables.table-header>
                                 <x-tables.table-header>{{ __('settings.labels.expires') }}</x-tables.table-header>
@@ -136,6 +149,11 @@
                             @forelse ($tokens as $token)
                                 <x-tables.table-row wire:key="token-{{ $token->id }}">
                                     <x-tables.table-data>{{ $token->name }}</x-tables.table-data>
+                                    <x-tables.table-data>
+                                        @foreach ($token->abilities as $ability)
+                                            <p>{{ __('settings.abilities.' . $ability) }}</p>
+                                        @endforeach
+                                    </x-tables.table-data>
                                     <x-tables.table-data>{{ $token->creator?->name ?? '-' }}</x-tables.table-data>
                                     <x-tables.table-data>{{ $token->last_used_at?->diffForHumans() ?? __('settings.labels.never') }}</x-tables.table-data>
                                     <x-tables.table-data>
@@ -153,7 +171,7 @@
                                 </x-tables.table-row>
                             @empty
                                 <x-tables.table-row>
-                                    <x-tables.empty-state :colspan="5">
+                                    <x-tables.empty-state :colspan="6">
                                         {{ __('settings.messages.no_api_tokens') }}
                                     </x-tables.empty-state>
                                 </x-tables.table-row>

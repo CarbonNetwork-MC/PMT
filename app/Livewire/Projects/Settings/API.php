@@ -5,9 +5,11 @@ namespace App\Livewire\Projects\Settings;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
 use App\Models\Log;
+use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
 
@@ -17,6 +19,7 @@ class API extends Component
 
     public $tokenName = '';
     public $expiresInDays = '90';
+    public $writeAbilities = [];
     public $apiToken;
 
     public $revokeTokenId;
@@ -50,12 +53,14 @@ class API extends Component
         $this->validate([
             'tokenName' => 'required|string|max:255',
             'expiresInDays' => 'required|in:30,90,365,never',
+            'writeAbilities' => 'array',
+            'writeAbilities.*' => ['distinct', Rule::in(PersonalAccessToken::WRITE_ABILITIES)],
         ]);
 
         $expiresAt = $this->expiresInDays === 'never' ? null : now()->addDays((int) $this->expiresInDays);
 
         $this->apiToken = DB::transaction(function () use ($expiresAt) {
-            $token = $this->project->createToken($this->tokenName, ['project:read'], $expiresAt);
+            $token = $this->project->createToken($this->tokenName, ['project:read', ...$this->writeAbilities], $expiresAt);
             $token->accessToken->forceFill(['created_by' => Auth::user()->uuid])->save();
 
             $this->logTokenChange('create', $this->tokenName, 'logs.api_tokens.created');
@@ -63,7 +68,7 @@ class API extends Component
             return $token->plainTextToken;
         });
 
-        $this->reset('tokenName', 'expiresInDays');
+        $this->reset('tokenName', 'expiresInDays', 'writeAbilities');
     }
 
     public function revokeToken($tokenId) {

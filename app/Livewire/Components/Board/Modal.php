@@ -2,19 +2,19 @@
 
 namespace App\Livewire\Components\Board;
 
+use App\Actions\MoveCard;
 use App\Helpers\CheckIfUserIsAdmin;
 use App\Helpers\CheckProjectPermissions;
-use App\Models\BacklogCard;
-use App\Models\Card;
+use App\Models\Backlog;
 use App\Models\CardAssignee;
 use App\Models\Log;
+use App\Models\Sprint;
 use App\Models\Task;
-use Exception;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Masmerise\Toaster\Toaster;
+use Throwable;
 
 class Modal extends Component
 {
@@ -476,122 +476,18 @@ class Modal extends Component
         $this->dispatch('cardDeleteInitiated', ['cardId' => $this->card->id]);
     }
 
-    public function moveCard() {
-        if ($this->sprintOrBacklog === 'sprint') {
-            // Columns are shared by all sprints, so only look at the cards of the target sprint
-            $otherCards = Card::where('sprint_uuid', $this->selectedEntityUuid)
-                ->where('column_id', $this->column)
-                ->where('id', '!=', $this->card->id);
-
-            $index = $this->position === 'top' ? 0 : $otherCards->max('card_index') + 1;
-            if ($index === 0) $otherCards->increment('card_index');
-
-            $updated = $this->card->update([
-                'sprint_uuid' => $this->selectedEntityUuid,
-                'column_id' => $this->column,
-                'card_index' => $index,
-            ]);
-
-            if (!$updated) {
-                Toaster::error(__('board.toast.card_move_failed'));
-                return;
+    public function moveCard(MoveCard $moveCard) {
+        try {
+            if ($this->sprintOrBacklog === 'sprint') {
+                $moveCard->cardToSprint($this->card, Sprint::findOrFail($this->selectedEntityUuid), $this->column, $this->position);
+            } else {
+                $moveCard->cardToBacklog($this->card, Backlog::findOrFail($this->selectedEntityUuid), $this->position);
             }
+        } catch (Throwable $exception) {
+            report($exception);
 
-            Log::create([
-                'user_uuid' => auth()->user()->uuid,
-                'project_uuid' => $this->project->uuid,
-                'sprint_uuid' => $this->selectedEntityUuid,
-                'card_id' => $this->card->id,
-                'action' => 'update',
-                'table' => 'cards',
-                'data' => json_encode([
-                    'sprint_uuid' => $this->selectedEntityUuid,
-                    'column_id' => $this->column,
-                    'card_index' => $index,
-                ]),
-                'description' => __('logs.board.card_moved_sprints', [
-                    'card' => $this->card->title,
-                    'fromSprint' => $this->card->sprint ? $this->card->sprint->name : __('board.backlog'),
-                    'toSprint' => $this->selectedProject->sprints->firstWhere('uuid', $this->selectedEntityUuid)->name ?? __('board.backlog'),
-                    'fromColumn' => $this->card->column ? $this->card->column->name : __('board.no_column'),
-                    'toColumn' => $this->selectedProject->columns->firstWhere('id', $this->column)->name ?? __('board.no_column'),
-                ]),
-                'environment' => app()->environment(),
-                'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
-            ]);
-        } else {
-            $index = $this->position === 'top' ? 0 : BacklogCard::where('backlog_uuid', $this->selectedEntityUuid)->max('card_index') + 1;
-            BacklogCard::where('backlog_uuid', $this->selectedEntityUuid)
-                ->where('card_index', '>=', $index)
-                ->increment('card_index');
-
-            DB::beginTransaction();
-
-            try {
-                $backlogCard = BacklogCard::create([
-                    'backlog_uuid' => $this->selectedEntityUuid,
-                    'title' => $this->card->title,
-                    'description' => $this->card->description,
-                    'approval_status' => $this->card->approval_status,
-                    'card_index' => $index,
-                ]);
-
-                foreach ($this->card->tasks as $task) {
-                    $backlogTask = $backlogCard->tasks()->create([
-                        'backlog_card_id' => $backlogCard->id,
-                        'description' => $task->description,
-                        'status' => $task->status,
-                        'task_index' => $task->task_index,
-                    ]);
-
-                    foreach ($task->assignees as $assignee) {
-                        $backlogTask->assignees()->create([
-                            'backlog_task_id' => $backlogTask->id,
-                            'user_uuid' => $assignee->user_uuid,
-                        ]);
-                    }
-                }
-
-                foreach ($this->card->assignees as $assignee) {
-                    $backlogCard->assignees()->create([
-                        'backlog_card_id' => $backlogCard->id,
-                        'user_uuid' => $assignee->user_uuid,
-                    ]);
-                }
-
-                Log::create([
-                    'user_uuid' => auth()->user()->uuid,
-                    'project_uuid' => $this->project->uuid,
-                    'backlog_uuid' => $this->selectedEntityUuid,
-                    'card_id' => $backlogCard->id,
-                    'action' => 'create',
-                    'table' => 'backlog_cards',
-                    'data' => json_encode([
-                        'backlog_uuid' => $this->selectedEntityUuid,
-                        'title' => $backlogCard->title,
-                        'description' => $backlogCard->description,
-                        'approval_status' => $backlogCard->approval_status,
-                        'card_index' => $index,
-                    ]),
-                    'description' => __('logs.board.card_moved_backlog', [
-                        'card' => $this->card->title,
-                        'fromSprint' => $this->card->sprint ? $this->card->sprint->name : __('board.backlog'),
-                        'toBacklog' => $this->selectedProject->backlogs->firstWhere('uuid', $this->selectedEntityUuid)->name ?? __('board.backlog'),
-                        'fromColumn' => $this->card->column ? $this->card->column->name : __('board.no_column'),
-                    ]),
-                    'environment' => app()->environment(),
-                    'by_admin' => CheckIfUserIsAdmin::check(Auth::user(), $this->project->uuid)
-                ]);
-
-                $this->card->delete();
-
-                DB::commit();
-            } catch (Exception $ex) {
-                DB::rollBack();
-                Toaster::error(__('board.toast.card_move_failed'));
-                logger()->error('Failed to move card to backlog: ' . $ex->getMessage());
-                return;
-            }
+            Toaster::error(__('board.toast.card_move_failed'));
+            return;
         }
 
         $this->dispatch('closeCardModal');

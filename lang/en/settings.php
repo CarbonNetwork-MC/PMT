@@ -34,7 +34,7 @@ return [
     'descriptions' => [
         'name' => 'The name of the project.',
         'description' => 'A brief description of the project.',
-        'new_api_token' => 'Gives external tools and agents read-only access to this project.',
+        'new_api_token' => 'Gives external tools and agents access to this project. Changes are logged under your name.',
         'change_owner' => 'Transfer ownership of the project to another member. <br>The new owner will have full control over the project.',
         'delete_project' => 'Permanently delete this project with all its data. This action cannot be undone.',
     ],
@@ -49,6 +49,7 @@ return [
         'name' => 'Name',
         'position' => 'Position',
 
+        'access' => 'Access',
         'created_by' => 'Created By',
         'days' => ':days days',
         'expired' => 'Expired',
@@ -63,6 +64,12 @@ return [
         'todo' => 'To Do',
         'doing' => 'Doing',
         'done' => 'Done',
+    ],
+
+    'abilities' => [
+        'project:read' => 'Read project',
+        'cards:write' => 'Edit cards and tasks',
+        'backlog:write' => 'Edit backlogs',
     ],
 
     'buttons' => [
