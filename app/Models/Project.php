@@ -6,9 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Laravel\Sanctum\HasApiTokens;
 
 class Project extends Model
 {
+    use HasApiTokens;
+
     protected $primaryKey = 'uuid';
     protected $keyType = 'string';
     public $incrementing = false;

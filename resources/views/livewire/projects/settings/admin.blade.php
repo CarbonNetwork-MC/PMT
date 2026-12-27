@@ -54,6 +54,11 @@
                         'href' => route('projects.settings.columns.render', ['uuid' => $project->uuid]),
                     ],
                     [
+                        'key' => 'api',
+                        'label' => __('settings.nav.api'),
+                        'href' => route('projects.settings.api.render', ['uuid' => $project->uuid]),
+                    ],
+                    [
                         'key' => 'admin',
                         'label' => __('settings.nav.admin'),
                         'href' => route('projects.settings.admin.render', ['uuid' => $project->uuid])

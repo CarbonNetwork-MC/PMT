@@ -16,6 +16,11 @@ return [
         'owner_changed' => 'Project ownership was transferred from <b>:oldOwner</b> to <b>:newOwner</b>.',
     ],
 
+    'api_tokens' => [
+        'created' => 'API token <b>:token</b> was created.',
+        'revoked' => 'API token <b>:token</b> was revoked.',
+    ],
+
     'project_members' => [
         'added' => 'User <b>:user</b> was added to the project with role <b>:role</b>.',
         'removed' => 'User <b>:user</b> was removed from the project.',

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Sprint extends Model
 {
+    public const STATUSES = ['planned', 'active', 'completed'];
+
     protected $primaryKey = 'uuid';
     protected $keyType = 'string';
     public $incrementing = false;

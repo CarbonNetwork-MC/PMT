@@ -22,6 +22,7 @@ return [
         'settings' => [
             'settings' => 'Project Settings',
             'admin' => 'Project Settings - Admin',
+            'api' => 'Project Settings - API',
             'general' => 'Project Settings - General',
             'members' => 'Project Settings - Members',
             'columns' => [

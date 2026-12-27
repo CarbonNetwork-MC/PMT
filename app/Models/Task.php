@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
 {
+    public const STATUSES = ['todo', 'doing', 'done'];
+
     protected $fillable = [
         'card_id',
         'description',

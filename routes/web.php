@@ -99,6 +99,10 @@ Route::middleware(['auth', 'locale'])->group(function() {
             Route::get('/{uuid}/settings/admin', \App\Livewire\Projects\Settings\Admin::class)
                 ->middleware('project-owner')
                 ->name('projects.settings.admin.render');
+
+            Route::get('/{uuid}/settings/api', \App\Livewire\Projects\Settings\API::class)
+                ->middleware('project-owner-or-admin')
+                ->name('projects.settings.api.render');
         });
     });
 
