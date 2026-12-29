@@ -169,3 +169,28 @@ test('only changed tasks on an open card are loaded again', function (string $pa
     expect($after[$first->id])->not->toBe($before[$first->id]);
     expect($after[$second->id])->toBe($before[$second->id]);
 })->with(['board', 'backlog']);
+
+test('the deadline of an open card is only saved when it is changed', function () {
+    $this->a->card->update(['deadline' => '2027-01-10 12:30:45']);
+    [$modal, $card] = ($this->modals['board'])();
+    $deadline = fn () => $card->fresh()->deadline ? (string) $card->fresh()->deadline : null;
+
+    // Clicking in and out of the field
+    $modal->assertSet('deadlineInput', '2027-01-10T12:30')->call('updateCardDeadline');
+    expect([$deadline(), Log::count()])->toBe(['2027-01-10 12:30:45', 0]);
+
+    // Someone else changed it just before the field is left
+    $card->fresh()->update(['deadline' => '2027-02-01 09:00:00']);
+    $modal->call('updateCardDeadline');
+    expect([$deadline(), Log::count()])->toBe(['2027-02-01 09:00:00', 0]);
+    $modal->dispatch('openCardChanged')->assertSet('deadlineInput', '2027-02-01T09:00');
+
+    // A date that is being filled in stays, and is saved once: Enter also leaves the field
+    $modal->set('deadlineInput', '2027-03-01T10:00')->dispatch('openCardChanged')->assertSet('deadlineInput', '2027-03-01T10:00')
+        ->call('updateCardDeadline')->call('updateCardDeadline');
+    expect([$deadline(), Log::count()])->toBe(['2027-03-01 10:00:00', 1]);
+
+    // Clearing it on purpose still works
+    $modal->set('deadlineInput', '')->call('updateCardDeadline');
+    expect([$deadline(), Log::count()])->toBe([null, 2]);
+});

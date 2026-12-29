@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use Illuminate\Support\Carbon;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 
@@ -16,6 +17,9 @@ trait RefreshesOpenCard
 
     #[Locked]
     public $savedDescription = null;
+
+    #[Locked]
+    public $savedDeadline = null;
 
     // Tasks keep their own state, a new version makes Livewire load that task again
     #[Locked]
@@ -36,11 +40,16 @@ trait RefreshesOpenCard
 
     /** Follow the saved card, except for fields in which someone is typing. */
     private function syncFields(): void {
+        // Backlog cards have no deadline, the field stays empty there
+        $deadline = $this->card->deadline ? Carbon::parse($this->card->deadline)->format('Y-m-d\TH:i') : null;
+
         if ((string) $this->cardTitle === (string) $this->savedTitle) $this->cardTitle = $this->card->title;
         if ((string) $this->cardDescription === (string) $this->savedDescription) $this->cardDescription = $this->card->description;
+        if ((string) $this->deadlineInput === (string) $this->savedDeadline) $this->deadlineInput = $deadline;
 
         $this->savedTitle = $this->card->title;
         $this->savedDescription = $this->card->description;
+        $this->savedDeadline = $deadline;
     }
 
     private function updateTaskVersions(): void {

@@ -528,6 +528,9 @@ class Modal extends Component
             'deadlineInput' => ['nullable', 'date'],
         ]);
 
+        // Leaving the field without a change must not save anything
+        if ((string) $this->deadlineInput === (string) $this->savedDeadline) return;
+
         $this->card->update([
             'deadline' => $this->deadlineInput
                 ? \Carbon\Carbon::parse($this->deadlineInput)
