@@ -3,32 +3,33 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class ProjectMember extends Model
 {
-    use HasFactory;
-
+    protected $primaryKey = 'user_uuid';
+    protected $keyType = 'string';
+    public $incrementing = false;
     protected $fillable = [
-        'project_id',
-        'user_id',
-        'role_id',
+        'project_uuid',
+        'user_uuid',
+        'project_role_id',
     ];
 
-    public function project(): BelongsTo
-    {
-        return $this->belongsTo(Project::class);
+    // The key is project + user. Without the project, saving or deleting one membership changes all memberships of the user.
+    protected function setKeysForSaveQuery($query) {
+        return parent::setKeysForSaveQuery($query)->where('project_uuid', $this->getOriginal('project_uuid', $this->project_uuid));
     }
 
-    public function user(): HasOne
-    {
-        return $this->hasOne(User::class, 'uuid', 'user_id');
+    public function project(): BelongsTo {
+        return $this->belongsTo(Project::class, 'project_id', 'uuid');
     }
 
-    public function role(): HasOne
-    {
-        return $this->hasOne(ProjectMemberRole::class, 'id', 'role_id');
+    public function user(): BelongsTo {
+        return $this->belongsTo(User::class, 'user_uuid', 'uuid');
+    }
+
+    public function role(): BelongsTo {
+        return $this->belongsTo(ProjectRole::class, 'project_role_id', 'id');
     }
 }
