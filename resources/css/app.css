@@ -15,6 +15,9 @@
 /* Flowbite */
 @source '../../node_modules/flowbite/**/*.js';
 
+/* The divider builds this class from its height prop, so it is not found in the views */
+@source inline("h-0.5");
+
 /* Toaster */
 @source '../../vendor/masmerise/livewire-toaster/resources/views/*.blade.php';
 
